@@ -1,0 +1,47 @@
+# Benchmark
+
+## Creation
+
+```bash
+python ./tools/build_benchmarks.py --input ./data/base_data.csv --out-dir data/ --b1-count 1000 --b2-count 11000 --b3-count 45000 --b4-count 100000 --b5-count 45000 --bin
+```
+
+> Remarque : l’option `--bin` peut aussi produire des fichiers `.bin` (format binaire float32 SoA) en plus des CSV.
+
+## Source des données
+
+- Les jeux sont générés à partir d’un catalogue **CelesTrak GP** (ex. `data/base_data.csv`) contenant des éléments orbitaux (ex. `MEAN_MOTION`, `ECCENTRICITY`, `INCLINATION`, `RA_OF_ASC_NODE`, `ARG_OF_PERICENTER`, `MEAN_ANOMALY`) et des identifiants (`OBJECT_ID`, `NORAD_CAT_ID`, `OBJECT_NAME`).
+- Les objets du catalogue sont dédupliqués et nettoyés (valeurs invalides supprimées). Chaque ligne finale du benchmark contient au minimum : `object_id, object_name, regime, source, a_km, x, y, z, vx, vy, vz`.
+
+## Calcul des valeurs (position / vitesse / demi-grand axe)
+
+- `a_km` (demi-grand axe, km) : calculé à partir de `MEAN_MOTION` (révolutions/jour) via la loi de Kepler (`n = 2π·MEAN_MOTION/86400`, puis `a = (μ_Earth / n²)^(1/3)`, avec `μ_Earth = 398600.4418 km³/s²`).
+- `x, y, z, vx, vy, vz` (ECI, km et km/s) : obtenus par conversion des éléments képlériens (degrés → radians) en état cartésien :
+  - résolution de l’équation de Kepler pour l’anomalie excentrique (méthode itérative),
+  - passage au repère orbital (périfocal),
+  - rotation vers ECI avec `RAAN`, `argp`, `inclinaison`.
+- Données **synthétiques** (quand générées) : positions/vitesses construites géométriquement sur des coques orbitales (altitudes/rayons cibles) avec une vitesse orbitale cohérente `sqrt(μ_Earth/r)` et de petites variations selon le type (LEO/MEO/GEO) pour rester réalistes.
+
+## Distribution par fichier CSV (`data/`)
+
+Proportions calculées depuis les CSV générés (champ `source`).
+
+- `B1.csv` — **1 000** objets (sous-ensemble de vérification)
+  - **Réelles 100%** : `celestrak_gp` 1000/1000 (100%).
+  - `regime = VERIFICATION_SUBSET`.
+
+- `B2.csv` — **11 000** objets (constellation LEO dense, style Starlink)
+  - **Réelles 100%** : `celestrak_gp` 11000/11000 (100%) (filtrés sur `object_name` commençant par `STARLINK`).
+  - `regime = STARLINK_LEO`.
+
+- `B3.csv` — **45 000** objets (catalogue orbital étendu)
+  - **Réelles 45,0% / Synthétiques 55,0%** : `celestrak_gp` 20234 (45,0%), `synthetic_leo` 24766 (55,0%).
+  - Réelles du catalogue CelesTrak ; complément en **LEO synthétique** (`regime = LEO`, `source = synthetic_leo`). Sert de base pour `B4`.
+
+- `B4.csv` — **100 000** objets (stress test)
+  - Par `source` : `perturbed_clone_r1` 45000 (45,0%), `synthetic_leo` 24766 (24,8%), `celestrak_gp` 20234 (20,2%), `perturbed_clone_r2` 10000 (10,0%).
+  - Regroupement : **réelles (`celestrak_gp`) 20,2%**, **synthétiques de base (`synthetic_leo`) 24,8%**, **dérivées/clones (`perturbed_clone_r*`) 55,0%** (≈79,8% non “catalogue brut” + 20,2% réelles du pool initial).
+
+- `B5.csv` — **45 000** objets (mix hétérogène LEO/MEO/GEO, mélangé)
+  - Par `source` : `celestrak_gp` 20234 (45,0%, **réelles**), `synthetic_meo` 11250 (25,0%, **synthétiques**), `perturbed_clone_r1` 6766 (15,0%, **dérivées/clones**), `synthetic_geo` 6750 (15,0%, **synthétiques**).
+  - Regroupement : **réelles 45,0%**, **synthétiques 40,0%** (`synthetic_meo` + `synthetic_geo`), **dérivées 15,0%** (`perturbed_clone_r1`).
