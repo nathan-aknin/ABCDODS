@@ -13,6 +13,7 @@
 //-------------------------------------------------------- Include système
 using namespace std;
 #include <iostream>
+#include <cmath>
 
 //------------------------------------------------------ Include personnel
 #include "Satellite.h"
@@ -22,16 +23,29 @@ using namespace std;
 //----------------------------------------------------------------- PUBLIC
 
 //----------------------------------------------------- Méthodes publiques
-void Satellite::updateSatellite(float elapsedTime)
+void Satellite::updatePosition(float elapsedTime)
 {
     pos[0] += speed[0] * elapsedTime;
     pos[1] += speed[1] * elapsedTime;
     pos[2] += speed[2] * elapsedTime;
 }
 
+bool Satellite::collidesWith(array<float, 3> posOtherSatellite, float trigger){
+    float dX = pos[0] - posOtherSatellite[0];
+    float dY = pos[1] - posOtherSatellite[1];
+    float dZ = pos[2] - posOtherSatellite[2];
+
+    return sqrt(dX*dX + dY*dY + dZ*dZ) <= trigger;
+}
+
 array<float, 3> Satellite::getPosition()
 {
     return pos;
+}
+
+array<float, 3> Satellite::getSpeed()
+{
+    return speed;
 }
 
 //------------------------------------------------- Surcharge d'opérateurs

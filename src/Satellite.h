@@ -32,8 +32,11 @@ class Satellite
 
 public:
     //----------------------------------------------------- Méthodes publiques
-    void updateSatellite(float elapsedTime);
+    void updatePosition(float elapsedTime);
+    bool collidesWith(array<float, 3> posOtherSatellite, float trigger);
+
     array<float, 3> getPosition();
+    array<float, 3> getSpeed();
 
     //------------------------------------------------- Surcharge d'opérateurs
     Satellite &operator=(const Satellite &unSatellite);
