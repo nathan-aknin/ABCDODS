@@ -1,18 +1,18 @@
 /*************************************************************************
-                           Satellite  -  description
+                           SatelliteState  -  description
                              -------------------
     début                : $DATE$
     copyright            : (C) $YEAR$ par $AUTHOR$
     e-mail               : $EMAIL$
 *************************************************************************/
 
-//---------- Interface de la classe <Satellite> (fichier Satellite.h) ----------------
-#if !defined(SATELLITE_H)
-#define SATELLITE_H
+//---------- Interface de la classe <SatelliteState> (fichier SatelliteState.h) ----------------
+#if !defined(SATELLITESTATE_H)
+#define SATELLITESTATE_H
 
 using namespace std;
-#include <iostream>
 #include <array>
+#include <iostream>
 
 //--------------------------------------------------- Interfaces utilisées
 
@@ -21,46 +21,43 @@ using namespace std;
 //------------------------------------------------------------------ Types
 
 //------------------------------------------------------------------------
-// Rôle de la classe <Satellite>
+// Rôle de la classe <SatelliteState>
 //
 //
 //------------------------------------------------------------------------
 
-class Satellite
+class SatelliteState
 {
     //----------------------------------------------------------------- PUBLIC
 
 public:
     //----------------------------------------------------- Méthodes publiques
     void updatePosition(float elapsedTime);
-    bool collidesWith(array<float, 3> posOtherSatellite, float trigger);
-
+    bool collidesWith(array<float, 3> posOtherSatelliteState, float trigger);
+    void setPosition(array<float, 3> pos);
     array<float, 3> getPosition();
     array<float, 3> getSpeed();
 
     //------------------------------------------------- Surcharge d'opérateurs
-    Satellite &operator=(const Satellite &unSatellite);
+    SatelliteState &operator=(const SatelliteState &unSatelliteState);
     // Mode d'emploi :
     //
     // Contrat :
     //
 
+    friend ostream &operator<<(ostream &os, const SatelliteState &unSatelliteState);
+
+
     //-------------------------------------------- Constructeurs - destructeur
-    Satellite(const Satellite &unSatellite);
+    SatelliteState(const SatelliteState &unSatelliteState);
     // Mode d'emploi (constructeur de copie) :
     //
     // Contrat :
     //
 
-    Satellite(string objectId,
-              string objectName,
-              float posX, float posY, float posZ,
-              float vX, float vY, float vZ,
-              float aKm,
-              string source,
-              string regime);
+    SatelliteState(float posX, float posY, float posZ, float vX, float vY, float vZ, float aKm);
 
-    virtual ~Satellite();
+    virtual ~SatelliteState();
     // Mode d'emploi :
     //
     // Contrat :
@@ -72,15 +69,11 @@ protected:
     //----------------------------------------------------- Méthodes protégées
 
     //----------------------------------------------------- Attributs protégés
-    string objectId;
-    string objectName;
     array<float, 3> pos;
     array<float, 3> speed;
     float aKm;
-    string source;
-    string regime;
 };
 
-//-------------------------------- Autres définitions dépendantes de <Satellite>
+//-------------------------------- Autres définitions dépendantes de <SatelliteState>
 
-#endif // SATELLITE_H
+#endif // SatelliteState_H
