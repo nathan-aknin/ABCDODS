@@ -32,37 +32,16 @@ class SatelliteState
 
 public:
     //----------------------------------------------------- Méthodes publiques
-    void updatePosition(float elapsedTime);
-    bool collidesWith(array<float, 3> posOtherSatelliteState, float trigger);
     void setPosition(array<float, 3> pos);
     array<float, 3> getPosition();
     array<float, 3> getSpeed();
 
     //------------------------------------------------- Surcharge d'opérateurs
-    SatelliteState &operator=(const SatelliteState &unSatelliteState);
-    // Mode d'emploi :
-    //
-    // Contrat :
-    //
-
     friend ostream &operator<<(ostream &os, const SatelliteState &unSatelliteState);
 
 
     //-------------------------------------------- Constructeurs - destructeur
-    SatelliteState(const SatelliteState &unSatelliteState);
-    // Mode d'emploi (constructeur de copie) :
-    //
-    // Contrat :
-    //
-
-    SatelliteState(float posX, float posY, float posZ, float vX, float vY, float vZ, float aKm);
-
-    virtual ~SatelliteState();
-    // Mode d'emploi :
-    //
-    // Contrat :
-    //
-
+    SatelliteState(float posX, float posY, float posZ, float vX, float vY, float vZ);
     //------------------------------------------------------------------ PRIVE
 
 protected:
@@ -71,7 +50,6 @@ protected:
     //----------------------------------------------------- Attributs protégés
     array<float, 3> pos;
     array<float, 3> speed;
-    float aKm;
 };
 
 //-------------------------------- Autres définitions dépendantes de <SatelliteState>
