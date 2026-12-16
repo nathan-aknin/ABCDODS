@@ -1,57 +1,49 @@
 /*************************************************************************
                            SatelliteState  -  description
                              -------------------
-    début                : $DATE$
-    copyright            : (C) $YEAR$ par $AUTHOR$
-    e-mail               : $EMAIL$
+    Rôle : état physique minimal d'un objet, partagé CPU / GPU.
+           POD strictement (24 octets) : copiable tel quel en mémoire device.
 *************************************************************************/
 
-//---------- Interface de la classe <SatelliteState> (fichier SatelliteState.h) ----------------
-#if !defined(SATELLITESTATE_H)
+#ifndef SATELLITESTATE_H
 #define SATELLITESTATE_H
 
-using namespace std;
-#include <array>
-#include <iostream>
+#include <type_traits>
 
-//--------------------------------------------------- Interfaces utilisées
+// nvcc seul connaît ces annotations ; le compilateur host les ignore.
+#if defined(__CUDACC__)
+#define HD __host__ __device__
+#else
+#define HD
+#endif
 
-//------------------------------------------------------------- Constantes
-
-//------------------------------------------------------------------ Types
-
-//------------------------------------------------------------------------
-// Rôle de la classe <SatelliteState>
-//
-//
-//------------------------------------------------------------------------
-
-class SatelliteState
+struct SatelliteState
 {
-    //----------------------------------------------------------------- PUBLIC
+    float x, y, z;
+    float vx, vy, vz;
 
-public:
-    //----------------------------------------------------- Méthodes publiques
-    void setPosition(array<float, 3> pos);
-    array<float, 3> getPosition();
-    array<float, 3> getSpeed();
+    HD void updatePosition(float elapsedTime)
+    {
+        x += vx * elapsedTime;
+        y += vy * elapsedTime;
+        z += vz * elapsedTime;
+    }
 
-    //------------------------------------------------- Surcharge d'opérateurs
-    friend ostream &operator<<(ostream &os, const SatelliteState &unSatelliteState);
-
-
-    //-------------------------------------------- Constructeurs - destructeur
-    SatelliteState(float posX, float posY, float posZ, float vX, float vY, float vZ);
-    //------------------------------------------------------------------ PRIVE
-
-protected:
-    //----------------------------------------------------- Méthodes protégées
-
-    //----------------------------------------------------- Attributs protégés
-    array<float, 3> pos;
-    array<float, 3> speed;
+    HD bool collidesWith(const SatelliteState &other, float trigger) const
+    {
+        float dx = x - other.x;
+        float dy = y - other.y;
+        float dz = z - other.z;
+        return dx * dx + dy * dy + dz * dz <= trigger * trigger;
+    }
 };
 
-//-------------------------------- Autres définitions dépendantes de <SatelliteState>
+// Garde-fous : si l'un casse, le type n'est plus envoyable sur GPU.
+static_assert(std::is_trivially_copyable_v<SatelliteState>,
+              "SatelliteState doit rester trivially copyable (cudaMemcpy)");
+static_assert(std::is_standard_layout_v<SatelliteState>,
+              "SatelliteState doit rester standard layout (layout identique host/device)");
+static_assert(sizeof(SatelliteState) == 24,
+              "SatelliteState doit faire 24 octets (6 floats, sans padding)");
 
-#endif // SatelliteState_H
+#endif // SATELLITESTATE_H
