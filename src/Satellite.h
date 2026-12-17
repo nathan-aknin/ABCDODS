@@ -1,14 +1,14 @@
 /*************************************************************************
-                           SatelliteState  -  description
+                           Satellite  -  description
                              -------------------
-    Rôle : état physique minimal d'un objet, partagé CPU / GPU.
-           POD strictement (24 octets) : copiable tel quel en mémoire device.
+    Rôle : toutes les structs décrivant un satellite
 *************************************************************************/
 
 #ifndef SATELLITESTATE_H
 #define SATELLITESTATE_H
 
 #include <type_traits>
+#include <string>
 
 // nvcc seul connaît ces annotations ; le compilateur host les ignore.
 #if defined(__CUDACC__)
@@ -19,21 +19,21 @@
 
 struct SatelliteState
 {
-    float x, y, z;
-    float vx, vy, vz;
+    double x, y, z;
+    double vx, vy, vz;
 
-    HD void updatePosition(float elapsedTime)
+    HD void updatePosition(double elapsedTime)
     {
         x += vx * elapsedTime;
         y += vy * elapsedTime;
         z += vz * elapsedTime;
     }
 
-    HD bool collidesWith(const SatelliteState &other, float trigger) const
+    HD bool collidesWith(const SatelliteState &other, double trigger) const
     {
-        float dx = x - other.x;
-        float dy = y - other.y;
-        float dz = z - other.z;
+        double dx = x - other.x;
+        double dy = y - other.y;
+        double dz = z - other.z;
         return dx * dx + dy * dy + dz * dz <= trigger * trigger;
     }
 };
@@ -43,7 +43,20 @@ static_assert(std::is_trivially_copyable_v<SatelliteState>,
               "SatelliteState doit rester trivially copyable (cudaMemcpy)");
 static_assert(std::is_standard_layout_v<SatelliteState>,
               "SatelliteState doit rester standard layout (layout identique host/device)");
-static_assert(sizeof(SatelliteState) == 24,
-              "SatelliteState doit faire 24 octets (6 floats, sans padding)");
+static_assert(sizeof(SatelliteState) == 48,
+              "SatelliteState doit faire 48 octets (6 doubles, sans padding)");
+
+struct SatelliteMeta
+{
+    std::string objectId;
+    std::string objectName;
+    std::string source; 
+    std::string regime;
+};
+
+struct Satellite {
+    SatelliteMeta metadata;
+    SatelliteState state;
+};
 
 #endif // SATELLITESTATE_H
