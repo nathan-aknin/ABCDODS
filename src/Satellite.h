@@ -9,6 +9,7 @@
 
 #include <type_traits>
 #include <string>
+#include <cstdint>
 
 // nvcc seul connaît ces annotations ; le compilateur host les ignore.
 #if defined(__CUDACC__)
@@ -17,10 +18,18 @@
 #define HD
 #endif
 
+struct CollisionPair
+{
+    int32_t satA;
+    int32_t satB;
+};
+
 struct SatelliteState
 {
     double x, y, z;
     double vx, vy, vz;
+    uint32_t collided = 0;
+    uint32_t _padding;
 
     HD void updatePosition(double elapsedTime)
     {
@@ -43,18 +52,19 @@ static_assert(std::is_trivially_copyable_v<SatelliteState>,
               "SatelliteState doit rester trivially copyable (cudaMemcpy)");
 static_assert(std::is_standard_layout_v<SatelliteState>,
               "SatelliteState doit rester standard layout (layout identique host/device)");
-static_assert(sizeof(SatelliteState) == 48,
-              "SatelliteState doit faire 48 octets (6 doubles, sans padding)");
+static_assert(sizeof(SatelliteState) == 56,
+              "SatelliteState doit faire 56 octets (6 doubles, 1 bool, avec padding)");
 
 struct SatelliteMeta
 {
     std::string objectId;
     std::string objectName;
-    std::string source; 
+    std::string source;
     std::string regime;
 };
 
-struct Satellite {
+struct Satellite
+{
     SatelliteMeta metadata;
     SatelliteState state;
 };
