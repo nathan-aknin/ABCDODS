@@ -18,12 +18,6 @@
 #define HD
 #endif
 
-struct CollisionPair
-{
-    int32_t satA;
-    int32_t satB;
-};
-
 struct SatelliteState
 {
     double x, y, z;
