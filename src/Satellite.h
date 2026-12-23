@@ -10,6 +10,7 @@
 #include <type_traits>
 #include <string>
 #include <cstdint>
+#include "const.h"
 
 // nvcc seul connaît ces annotations ; le compilateur host les ignore.
 #if defined(__CUDACC__)
@@ -22,17 +23,39 @@ struct SatelliteState
 {
     double x, y, z;
     double vx, vy, vz;
+    uint32_t cx,cy,cz;
     uint32_t collided = 0;
-    uint32_t _padding;
+    uint32_t id; //index in the vector<SatelliteState>
+    uint32_t hash; //hash of the cellule
 
-    HD void updatePosition(double elapsedTime)
+    HD inline void updatePosition(double elapsedTime)
     {
         x += vx * elapsedTime;
         y += vy * elapsedTime;
         z += vz * elapsedTime;
     }
 
-    HD bool collidesWith(const SatelliteState &other, double trigger) const
+    HD inline void computeHash(uint32_t sizeHashTable, double trigger)
+    {
+        const uint32_t p1 = 73856093u;
+        const uint32_t p2 = 19349663u;
+        const uint32_t p3 = 83492791u;
+
+        //Calcul du hash à partir des coordonnées des cellules (cellule (0,0,0) a pour centre (0,0,0)) 
+        const double half = 0.5 * trigger;
+        cx = static_cast<int32_t>(floor((x + half) / trigger));
+        cy = static_cast<int32_t>(floor((y + half) / trigger));
+        cz = static_cast<int32_t>(floor((z + half) / trigger));
+
+        uint32_t h = (static_cast<uint32_t>(cx) * p1)
+                ^ (static_cast<uint32_t>(cy) * p2)
+                ^ (static_cast<uint32_t>(cz) * p3); 
+        
+        hash = h % sizeHashTable;
+
+    }
+
+    HD inline bool collidesWith(const SatelliteState &other, double trigger) const
     {
         double dx = x - other.x;
         double dy = y - other.y;
@@ -46,8 +69,8 @@ static_assert(std::is_trivially_copyable_v<SatelliteState>,
               "SatelliteState doit rester trivially copyable (cudaMemcpy)");
 static_assert(std::is_standard_layout_v<SatelliteState>,
               "SatelliteState doit rester standard layout (layout identique host/device)");
-static_assert(sizeof(SatelliteState) == 56,
-              "SatelliteState doit faire 56 octets (6 doubles, 1 bool, avec padding)");
+static_assert(sizeof(SatelliteState) == 72,
+              "SatelliteState doit faire 72 octets");
 
 struct SatelliteMeta
 {

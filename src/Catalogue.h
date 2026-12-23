@@ -15,6 +15,7 @@ using namespace std;
 //--------------------------------------------------- Interfaces utilisées
 #include "Satellite.h"
 #include <vector>
+#include <list>
 
 //------------------------------------------------------------- Constantes
 
@@ -42,7 +43,7 @@ public:
     //
 
 //------------------------------------------------------------------ PRIVE
-Satellite handleLine(string line);
+Satellite handleLine(string line,int index);
 
 
 protected:
@@ -51,6 +52,7 @@ protected:
 //----------------------------------------------------- Attributs protégés
     vector<SatelliteMeta> satellitesMeta;
     vector<SatelliteState> satellitesState;
+    list<uint32_t> hashTable; //Pour chaque valeur de hash dit l'index de début pour les satellites trié (il suffit de regarder le hash suivant pour savoir la fin)       
 };
 
 //-------------------------------- Autres définitions dépendantes de <Catalogue>

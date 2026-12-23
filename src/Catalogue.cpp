@@ -50,19 +50,21 @@ Catalogue::Catalogue(string csvFile)
     getline(file, line);
 
     Satellite sat;
+    int index = 0;
 
     while (getline(file, line))
     {
         if (line.empty())
             continue;
-        sat = handleLine(line);
+        sat = handleLine(line,index);
         satellitesMeta.push_back(sat.metadata);
         satellitesState.push_back(sat.state);
+        ++index;
     }
 }
 
 //------------------------------------------------------------------ PRIVE
-Satellite Catalogue::handleLine(string line)
+Satellite Catalogue::handleLine(string line, int index)
 {
     Satellite satellite;
     stringstream ss(line);
@@ -90,6 +92,8 @@ Satellite Catalogue::handleLine(string line)
     satellite.state.vy = stod(cellule); 
     getline(ss, cellule, ',');
     satellite.state.vz = stod(cellule); 
+
+    satellite.state.id = index;
     
     return satellite;
 }
