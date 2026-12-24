@@ -20,6 +20,7 @@ using namespace std;
 
 //------------------------------------------------------ Include personnel
 #include "Catalogue.h"
+#include "const.h"
 
 //------------------------------------------------------------- Constantes
 
@@ -34,6 +35,45 @@ vector<SatelliteMeta> &Catalogue::getSatellitesMeta()
 vector<SatelliteState> &Catalogue::getSatellitesState()
 {
     return satellitesState;
+}
+
+int Catalogue::getCellStart(uint32_t hash)
+{
+    return cellStart[hash];
+}
+
+int Catalogue::getCellEnd(uint32_t hash)
+{
+    return cellEnd[hash];
+}
+
+vector<int> &Catalogue::getVectorCellStart()
+{
+    return cellStart;
+}
+
+vector<int> &Catalogue::getVectorCellEnd()
+{
+    return cellEnd;
+}
+
+void Catalogue::initialiseHashTable()
+{
+    uint32_t lastHash = -1;
+    for (long unsigned int i = 0; i < satellitesState.size(); ++i)
+    {
+        SatelliteState s = satellitesState[i];
+        if (lastHash != s.hash)
+        {
+            if (lastHash != static_cast<uint32_t>(-1))
+            {
+                cellEnd[lastHash] = i;
+            }
+            lastHash = s.hash;
+            cellStart[lastHash] = i;
+        }
+    }
+    cellEnd[lastHash] = satellitesState.size();
 }
 
 //-------------------------------------------- Constructeurs - destructeur
@@ -56,11 +96,14 @@ Catalogue::Catalogue(string csvFile)
     {
         if (line.empty())
             continue;
-        sat = handleLine(line,index);
+        sat = handleLine(line, index);
         satellitesMeta.push_back(sat.metadata);
         satellitesState.push_back(sat.state);
         ++index;
     }
+
+    cellStart.assign(satellitesState.size() * RATIO_SIZE_HASH_TABLE_NB_SATELLITES, -1);
+    cellEnd.assign(satellitesState.size() * RATIO_SIZE_HASH_TABLE_NB_SATELLITES, -1);
 }
 
 //------------------------------------------------------------------ PRIVE
@@ -70,31 +113,31 @@ Satellite Catalogue::handleLine(string line, int index)
     stringstream ss(line);
     string cellule;
 
-    //metadata
+    // metadata
     getline(ss, satellite.metadata.objectId, ',');
     getline(ss, satellite.metadata.objectName, ',');
     getline(ss, satellite.metadata.regime, ',');
     getline(ss, satellite.metadata.source, ',');
-    
-    //We don't use a_km
+
+    // We don't use a_km
     getline(ss, cellule, ',');
-    
-    //state
+
+    // state
     getline(ss, cellule, ',');
     satellite.state.x = stod(cellule);
     getline(ss, cellule, ',');
-    satellite.state.y = stod(cellule); 
+    satellite.state.y = stod(cellule);
     getline(ss, cellule, ',');
     satellite.state.z = stod(cellule);
     getline(ss, cellule, ',');
-    satellite.state.vx = stod(cellule); 
+    satellite.state.vx = stod(cellule);
     getline(ss, cellule, ',');
-    satellite.state.vy = stod(cellule); 
+    satellite.state.vy = stod(cellule);
     getline(ss, cellule, ',');
-    satellite.state.vz = stod(cellule); 
+    satellite.state.vz = stod(cellule);
 
     satellite.state.id = index;
-    
+
     return satellite;
 }
 

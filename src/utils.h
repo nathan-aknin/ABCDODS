@@ -1,5 +1,11 @@
+#ifndef UTILS_H
+#define UTILS_H
+
 #include <iostream>
 #include <vector>
+
+#include "Catalogue.h"
+#include "Satellite.h"
 
 using namespace std;
 
@@ -12,8 +18,8 @@ void naiveCpu(vector<SatelliteState> &satelliteStates, double elapsedTime, doubl
 void updateAllSatellitesOptimizedCpu(vector<SatelliteState> &satelliteStates, double elapsedTime, double trigger);
 //CELLE LA DOIT METTTRE A JOUR LES SATELLITES ET COMPUTER LE HASH
 
-void sortAllSatellites(vector<SatelliteState> &satelliteStates);
-void detectCollisionsOptimizedCpu(vector<SatelliteState> &satelliteStates, double trigger);
-void optimizedCpu(vector<SatelliteState> &satelliteStates, double elapsedTime, double trigger);
+void sortAllSatellitesOptimizedCpu(vector<SatelliteState> &satelliteStates);
+void detectCollisionsOptimizedCpu(vector<SatelliteState> &satelliteStates,const vector<uint32_t> &cellStart,const vector<uint32_t> &cellEnd, double trigger);
+void optimizedCpu(Catalogue &c, double elapsedTime, double trigger);
 
- 
+#endif

@@ -34,6 +34,11 @@ public:
 //----------------------------------------------------- Méthodes publiques
     vector<SatelliteMeta>& getSatellitesMeta();
     vector<SatelliteState>& getSatellitesState();
+    vector<int>& getVectorCellStart();
+    vector<int>& getVectorCellEnd();
+    int getCellStart(uint32_t hash);
+    int getCellEnd(uint32_t hash);
+    void initialiseHashTable();
 
 //-------------------------------------------- Constructeurs - destructeur
     Catalogue (string csvFile);
@@ -52,7 +57,8 @@ protected:
 //----------------------------------------------------- Attributs protégés
     vector<SatelliteMeta> satellitesMeta;
     vector<SatelliteState> satellitesState;
-    list<uint32_t> hashTable; //Pour chaque valeur de hash dit l'index de début pour les satellites trié (il suffit de regarder le hash suivant pour savoir la fin)       
+    vector<int> cellStart; //Pour chaque valeur de hash dit l'index de début pour les satellites trié   
+    vector<int> cellEnd; //Pour chaque valeur de hash dit l'index de fin pour les satellites trié   
 };
 
 //-------------------------------- Autres définitions dépendantes de <Catalogue>

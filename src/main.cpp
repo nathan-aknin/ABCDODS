@@ -8,10 +8,11 @@
 using namespace std;
 using namespace std::chrono;
 
-void showResult(vector<SatelliteState> &sStates, int step, double elapsedTime)
+void showResult(vector<SatelliteState> &sStates, int step, double elapsedTime, string algo)
 {
     cout << "=====================" << endl;
     cout << "==========" << step + 1 << "==========" << endl;
+    cout << "Algorithm : " << algo << endl;
     cout << "Number of satellites : " << sStates.size() << endl;
     cout << "Elapsed Time : " << elapsedTime << "ms" << endl;
     cout << "Indexs Collisions : ";
@@ -29,7 +30,7 @@ void showResult(vector<SatelliteState> &sStates, int step, double elapsedTime)
                 cout << ",";
             }
             isFirst = false;
-            cout << i;
+            cout << sState.id;
         }
     }
     cout << endl;
@@ -48,10 +49,17 @@ int main(int argc, char *argv[])
 
     for (int i = 0; i < stoi(argv[2]); ++i)
     {
+        cout << "Calcul with Naive Cpu" << endl;
         auto start = steady_clock::now();
         naiveCpu(c.getSatellitesState(), stod(argv[3]), stod(argv[4]));
         auto end = steady_clock::now();
-        showResult(c.getSatellitesState(), i, duration<double, std::milli>(end - start).count());
+        showResult(c.getSatellitesState(), i, duration<double, std::milli>(end - start).count(), "Naive Cpu");
+
+        cout << "Calcul with Optimized Cpu" << endl;
+        start = steady_clock::now();
+        optimizedCpu(c, stod(argv[3]), stod(argv[4]));
+        end = steady_clock::now();
+        showResult(c.getSatellitesState(), i, duration<double, std::milli>(end - start).count(), "Optimized Cpu");
     }
 
     return 0;

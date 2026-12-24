@@ -4,12 +4,13 @@
     Rôle : toutes les structs décrivant un satellite
 *************************************************************************/
 
-#ifndef SATELLITESTATE_H
-#define SATELLITESTATE_H
+#ifndef SATELLITE_H
+#define SATELLITE_H
 
 #include <type_traits>
 #include <string>
 #include <cstdint>
+#include <cmath>
 #include "const.h"
 
 // nvcc seul connaît ces annotations ; le compilateur host les ignore.
@@ -19,11 +20,25 @@
 #define HD
 #endif
 
+HD inline uint32_t computeHash(uint32_t sizeHashTable, uint32_t cx, uint32_t cy, uint32_t cz)
+{
+    const uint32_t p1 = 73856093u;
+    const uint32_t p2 = 19349663u;
+    const uint32_t p3 = 83492791u;
+
+    uint32_t hash = (static_cast<uint32_t>(cx) * p1)
+            ^ (static_cast<uint32_t>(cy) * p2)
+            ^ (static_cast<uint32_t>(cz) * p3); 
+    
+    return hash % sizeHashTable;
+
+}
+
 struct SatelliteState
 {
     double x, y, z;
     double vx, vy, vz;
-    uint32_t cx,cy,cz;
+    int32_t cx,cy,cz;
     uint32_t collided = 0;
     uint32_t id; //index in the vector<SatelliteState>
     uint32_t hash; //hash of the cellule
@@ -35,23 +50,15 @@ struct SatelliteState
         z += vz * elapsedTime;
     }
 
-    HD inline void computeHash(uint32_t sizeHashTable, double trigger)
+    HD inline void updateHash(uint32_t sizeHashTable, double trigger)
     {
-        const uint32_t p1 = 73856093u;
-        const uint32_t p2 = 19349663u;
-        const uint32_t p3 = 83492791u;
-
         //Calcul du hash à partir des coordonnées des cellules (cellule (0,0,0) a pour centre (0,0,0)) 
         const double half = 0.5 * trigger;
         cx = static_cast<int32_t>(floor((x + half) / trigger));
         cy = static_cast<int32_t>(floor((y + half) / trigger));
         cz = static_cast<int32_t>(floor((z + half) / trigger));
-
-        uint32_t h = (static_cast<uint32_t>(cx) * p1)
-                ^ (static_cast<uint32_t>(cy) * p2)
-                ^ (static_cast<uint32_t>(cz) * p3); 
         
-        hash = h % sizeHashTable;
+        hash = computeHash(sizeHashTable,cx,cy,cz);
 
     }
 
@@ -86,4 +93,4 @@ struct Satellite
     SatelliteState state;
 };
 
-#endif // SATELLITESTATE_H
+#endif // SATELLITE_H
