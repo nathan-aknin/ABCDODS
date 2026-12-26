@@ -7,7 +7,7 @@ using namespace std;
 
 void updateAllSatellitesCpuNaive(vector<SatelliteState> &satelliteStates, double elapsedTime)
 {
-    for (SatelliteState satelliteState : satelliteStates)
+    for (SatelliteState &satelliteState : satelliteStates)
     {
         satelliteState.updatePosition(elapsedTime);
     }

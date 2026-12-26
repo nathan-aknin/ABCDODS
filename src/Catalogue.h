@@ -39,6 +39,7 @@ public:
     int getCellStart(uint32_t hash);
     int getCellEnd(uint32_t hash);
     void initialiseHashTable();
+    void resetCatalogue();
 
 //-------------------------------------------- Constructeurs - destructeur
     Catalogue (string csvFile);
@@ -57,6 +58,7 @@ protected:
 //----------------------------------------------------- Attributs protégés
     vector<SatelliteMeta> satellitesMeta;
     vector<SatelliteState> satellitesState;
+    vector<SatelliteState> satellitesStateBackup;
     vector<int> cellStart; //Pour chaque valeur de hash dit l'index de début pour les satellites trié   
     vector<int> cellEnd; //Pour chaque valeur de hash dit l'index de fin pour les satellites trié   
 };

@@ -76,6 +76,10 @@ void Catalogue::initialiseHashTable()
     cellEnd[lastHash] = satellitesState.size();
 }
 
+void Catalogue::resetCatalogue(){
+    satellitesState = satellitesStateBackup;
+}
+
 //-------------------------------------------- Constructeurs - destructeur
 Catalogue::Catalogue(string csvFile)
 {
@@ -104,6 +108,8 @@ Catalogue::Catalogue(string csvFile)
 
     cellStart.assign(satellitesState.size() * RATIO_SIZE_HASH_TABLE_NB_SATELLITES, -1);
     cellEnd.assign(satellitesState.size() * RATIO_SIZE_HASH_TABLE_NB_SATELLITES, -1);
+
+    satellitesStateBackup = satellitesState;
 }
 
 //------------------------------------------------------------------ PRIVE
