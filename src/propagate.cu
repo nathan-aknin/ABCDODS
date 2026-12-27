@@ -11,7 +11,7 @@
 
 #include <cuda_runtime.h>
 
-#include "types.h"
+#include "broadphase.h"
 
 // Avance la position de chaque objet d'un pas de temps (drift lineaire).
 // 1 thread par objet ; sortie immediate si idx >= n.

@@ -1,8 +1,8 @@
-# Build the CUDA + reference CPU executable.
+# Build the CUDA + CPU reference executable.
 # Usage: .\build.ps1 [-Arch sm_86] [-OutDir build]
 #
-# optimized_cpu.cpp (GCC <parallel/algorithm> + OpenMP) is built separately
-# with g++ and is intentionally NOT part of this target.
+# CPU_OPT (OpenMP) is compiled in both builds; nvcc ignores #pragma omp
+# unless OpenMP is enabled on the host compiler, so it runs without it here.
 # -x cu compiles the .cpp files as CUDA so __CUDACC__ enables the GPU path.
 
 param(
@@ -15,9 +15,11 @@ $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 $sources = @(
+    "src/benchmark.cpp",
     "src/main.cpp",
     "src/Catalogue.cpp",
     "src/naive_cpu.cpp",
+    "src/optimized_cpu.cpp",
     "src/propagate.cu",
     "src/broadphase_global.cu"
 )
@@ -26,7 +28,7 @@ foreach ($src in $sources) {
     if (-not (Test-Path $src)) { throw "missing source: $src" }
 }
 
-nvcc "-arch=$Arch" -std=c++17 -x cu -o "$OutDir/main.exe" @sources
+nvcc "-arch=$Arch" -std=c++17 -x cu -I include -o "$OutDir/main.exe" @sources
 if ($LASTEXITCODE -ne 0) { throw "build failed: main" }
 
 Write-Host "done: $OutDir/main.exe"

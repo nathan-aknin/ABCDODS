@@ -1,8 +1,13 @@
-/*************************************************************************
-                           Satellite  -  description
-                             -------------------
-    Rôle : toutes les structs décrivant un satellite
-*************************************************************************/
+/****************************************************************************************
+ * File:        Satellite.h
+ * Authors:     elie.ravoux, naknin
+ * Company:     Politecnico di Torino
+ * Division:    Department of Control and Computer Engineering (DAUIN)
+ *
+ * Description:
+ *    Structures decrivant un satellite : metadonnees, etat physique POD
+ *    partage CPU/GPU et fonctions de hachage/collision.
+ ****************************************************************************************/
 
 #ifndef SATELLITE_H
 #define SATELLITE_H
@@ -11,7 +16,6 @@
 #include <string>
 #include <cstdint>
 #include <cmath>
-#include "const.h"
 
 // nvcc seul connaît ces annotations ; le compilateur host les ignore.
 #if defined(__CUDACC__)
@@ -54,9 +58,9 @@ struct SatelliteState
     {
         //Calcul du hash à partir des coordonnées des cellules (cellule (0,0,0) a pour centre (0,0,0)) 
         const double half = 0.5 * trigger;
-        cx = static_cast<int32_t>(floor((x + half) / trigger));
-        cy = static_cast<int32_t>(floor((y + half) / trigger));
-        cz = static_cast<int32_t>(floor((z + half) / trigger));
+        cx = static_cast<int32_t>(std::floor((x + half) / trigger));
+        cy = static_cast<int32_t>(std::floor((y + half) / trigger));
+        cz = static_cast<int32_t>(std::floor((z + half) / trigger));
         
         hash = computeHash(sizeHashTable,cx,cy,cz);
 

@@ -7,9 +7,9 @@ VISUAL_INCS  = -I$(RAYLIB_DIR)/include
 VISUAL_FLAGS = -L$(RAYLIB_DIR)/lib -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 
 ALL_SRCS    = $(wildcard src/*.cpp)
-COMMON_SRCS = $(filter-out src/main.cpp src/visual.cpp,$(ALL_SRCS))
+COMMON_SRCS = $(filter-out src/main.cpp src/visual.cpp src/benchmark.cpp,$(ALL_SRCS))
 
-APP_SRCS     = $(COMMON_SRCS) src/main.cpp
+APP_SRCS     = $(COMMON_SRCS) src/benchmark.cpp src/main.cpp
 APP_OBJS     = $(patsubst src/%.cpp,build/app/%.o,$(APP_SRCS))
 EXEC_APP     = bin/app
 

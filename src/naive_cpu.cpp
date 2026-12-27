@@ -1,7 +1,17 @@
+/****************************************************************************************
+ * File:        naive_cpu.cpp
+ * Author:      elie.ravoux
+ * Company:     Politecnico di Torino
+ * Division:    Department of Control and Computer Engineering (DAUIN)
+ *
+ * Description:
+ *    Implementation CPU naive (O(n^2)) servant de reference.
+ ****************************************************************************************/
+
 #include <iostream>
 #include <vector>
 #include "Satellite.h"
-#include "utils.h"
+#include "cpu.h"
 
 using namespace std;
 

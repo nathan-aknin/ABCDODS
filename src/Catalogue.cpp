@@ -1,10 +1,13 @@
-/*************************************************************************
-                           Catalogue  -  description
-                             -------------------
-    début                : $DATE$
-    copyright            : (C) $YEAR$ par $AUTHOR$
-    e-mail               : $EMAIL$
-*************************************************************************/
+/****************************************************************************************
+ * File:        Catalogue.cpp
+ * Author:      elie.ravoux
+ * Company:     Politecnico di Torino
+ * Division:    Department of Control and Computer Engineering (DAUIN)
+ *
+ * Description:
+ *    Realisation de la classe Catalogue : chargement du CSV, etat des objets
+ *    et table de hachage de la grille.
+ ****************************************************************************************/
 
 //---------- Réalisation de la classe <Catalogue> (fichier Catalogue.cpp) ------------
 
@@ -12,9 +15,11 @@
 
 //-------------------------------------------------------- Include système
 using namespace std;
+#include <algorithm>
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -59,15 +64,22 @@ vector<int> &Catalogue::getVectorCellEnd()
 
 void Catalogue::initialiseHashTable()
 {
-    int32_t lastHash = -1;
+    // Un step precedent a pu laisser des bornes sur des buckets devenus vides.
+    fill(cellStart.begin(), cellStart.end(), -1);
+    fill(cellEnd.begin(), cellEnd.end(), -1);
+    if (satellitesState.empty())
+        return;
+
+    const uint32_t noHash = UINT32_MAX;
+    uint32_t lastHash = noHash;
     for (long unsigned int i = 0; i < satellitesState.size(); ++i)
     {
         SatelliteState s = satellitesState[i];
         if (lastHash != s.hash)
         {
-            if (lastHash != static_cast<int32_t>(-1))
+            if (lastHash != noHash)
             {
-                cellEnd[lastHash] = i;  
+                cellEnd[lastHash] = i;
             }
             lastHash = s.hash;
             cellStart[lastHash] = i;
@@ -94,7 +106,7 @@ Catalogue::Catalogue(string csvFile)
     ifstream file(csvFile);
     if (!file.is_open())
     {
-        cerr << "ERROR : FILE " << csvFile << "NOT OPEN" << endl;
+        throw runtime_error("cannot open CSV: " + csvFile);
     }
 
     string line;

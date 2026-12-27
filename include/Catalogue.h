@@ -1,10 +1,12 @@
-/*************************************************************************
-                           Catalogue  -  description
-                             -------------------
-    début                : $DATE$
-    copyright            : (C) $YEAR$ par $AUTHOR$
-    e-mail               : $EMAIL$
-*************************************************************************/
+/****************************************************************************************
+ * File:        Catalogue.h
+ * Author:      elie.ravoux
+ * Company:     Politecnico di Torino
+ * Division:    Department of Control and Computer Engineering (DAUIN)
+ *
+ * Description:
+ *    Interface de la classe Catalogue.
+ ****************************************************************************************/
 
 //---------- Interface de la classe <Catalogue> (fichier Catalogue.h) ----------------
 #if ! defined ( CATALOGUE_H )
@@ -15,7 +17,6 @@ using namespace std;
 //--------------------------------------------------- Interfaces utilisées
 #include "Satellite.h"
 #include <vector>
-#include <list>
 
 //------------------------------------------------------------- Constantes
 

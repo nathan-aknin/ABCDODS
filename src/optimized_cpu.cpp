@@ -1,10 +1,20 @@
+/****************************************************************************************
+ * File:        optimized_cpu.cpp
+ * Author:      elie.ravoux
+ * Company:     Politecnico di Torino
+ * Division:    Department of Control and Computer Engineering (DAUIN)
+ *
+ * Description:
+ *    Implementation CPU optimisee : grille/hash + OpenMP.
+ ****************************************************************************************/
+
+#include <algorithm>
 #include <iostream>
 #include <vector>
-#include <parallel/algorithm>
 
 #include "Satellite.h"
 #include "Catalogue.h"
-#include "utils.h"
+#include "cpu.h"
 #include "const.h"
 
 using namespace std;
@@ -29,7 +39,8 @@ void updateAllSatellitesOptimizedCpu(
 
 void sortAllSatellitesOptimizedCpu(vector<SatelliteState> &satelliteStates)
 {
-    __gnu_parallel::sort(satelliteStates.begin(), satelliteStates.end(), [](const SatelliteState &s1, const SatelliteState &s2)
+    // std::sort (GCC et MSVC/nvcc) : le tri parallele GNU n'existe pas sous nvcc.
+    std::sort(satelliteStates.begin(), satelliteStates.end(), [](const SatelliteState &s1, const SatelliteState &s2)
          { return s1.hash < s2.hash; });
 }
 
@@ -66,15 +77,10 @@ void detectCollisionsOptimizedCpu(
                         continue;
                     }
 
-                    const int jStart = (s1.hash == s2Hash) ? i + 1 : startIndex;
+                    const long unsigned int jStart = (s1.hash == s2Hash) ? i + 1 : static_cast<long unsigned int>(startIndex);
 
                     for (long unsigned int j = jStart; j < static_cast<long unsigned int>(endIndex); ++j)
                     {
-                        if (j == i)
-                        {
-                            continue;
-                        }
-
                         SatelliteState &s2 = satelliteStates[j];
                         if (s1.collidesWith(s2, trigger))
                         {

@@ -46,7 +46,30 @@ Proportions calculées depuis les CSV générés (champ `source`).
   - Par `source` : `celestrak_gp` 20234 (45,0%, **réelles**), `synthetic_meo` 11250 (25,0%, **synthétiques**), `perturbed_clone_r1` 6766 (15,0%, **dérivées/clones**), `synthetic_geo` 6750 (15,0%, **synthétiques**).
   - Regroupement : **réelles 45,0%**, **synthétiques 40,0%** (`synthetic_meo` + `synthetic_geo`), **dérivées 15,0%** (`perturbed_clone_r1`).
 
-# Compilation (`Makefile`)
+# Compilation
+
+## Build CUDA (Windows, `build.ps1`)
+
+```powershell
+.\build.ps1                       # -> build/main.exe (sm_86 par defaut)
+.\build\main.exe data\B1.csv 3 1.0 50 -v   # csv nbStep dt trigger [-v] [--csv out.md]
+```
+
+Variantes : `CPU_NAIVE` (reference), `CPU_OPT` (OpenMP desactive sous nvcc), `GPU_GLOBAL`.
+`GPU_SHARED` n'est pas encore exposee (fichier `src/broadphase_shared.cu` vide).
+Le build g++ (Makefile ci-dessous) expose `CPU_NAIVE` et `CPU_OPT` avec la meme reference.
+
+## Mesure des temps
+
+- `time_ms` : CPU = duree de l'appel complet ; GPU = noyaux seuls (`GpuTimer`, hors
+  H2D/D2H et hors `cudaMemset`).
+- `wall_ms` : duree totale de l'appel, copies GPU comprises (H2D + memset + noyaux + D2H).
+- `speedup` : `time_ms(CPU_NAIVE) / time_ms(variante)`.
+- `collisions` : moyenne par pas du nombre d'objets marques `collided`.
+- Chaque pas propage les positions depuis le pas precedent ; la reference de chaque pas
+  repart de l'etat sauvegarde avant le pas.
+
+## Build CPU (`Makefile`, Linux/WSL)
 
 - **Simulation CPU seule (`bin/app`)** :
   ```bash

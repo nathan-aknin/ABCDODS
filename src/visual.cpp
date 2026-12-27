@@ -1,3 +1,13 @@
+/****************************************************************************************
+ * File:        visual.cpp
+ * Author:      elie.ravoux
+ * Company:     Politecnico di Torino
+ * Division:    Department of Control and Computer Engineering (DAUIN)
+ *
+ * Description:
+ *    Visualisation 3D (Raylib) de la simulation et des risques de collision.
+ ****************************************************************************************/
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -14,7 +24,7 @@
 #include "Catalogue.h"
 #include "raylib.h"
 #include "raymath.h"
-#include "utils.h"
+#include "cpu.h"
 
 using namespace std;
 using namespace std::chrono;
