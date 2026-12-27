@@ -5,12 +5,15 @@
 
 #include "Catalogue.h"
 #include "utils.h"
+#include "types.h"
 
 using namespace std;
 using namespace std::chrono;
 
-bool haveSameIndexs(vector<int> v1, vector<int> v2) {
-     if (v1.size() != v2.size()) {
+bool haveSameIndexs(vector<int> v1, vector<int> v2)
+{
+    if (v1.size() != v2.size())
+    {
         return false;
     }
 
@@ -62,27 +65,54 @@ int main(int argc, char *argv[])
     }
 
     Catalogue c = Catalogue(argv[1]);
-    vector<int> v1,v2;
+    int nbStep = stoi(argv[2]);
+    double elapsedTime = stod(argv[3]);
+    double trigger = stod(argv[4]);
+    vector<int> v1, v2, v3;
 
-    for (int i = 0; i < stoi(argv[2]); ++i)
+    BroadPhaseParams gpuParams;
+    gpuParams.n = static_cast<int>(c.getSatellitesState().size());
+    gpuParams.trigger = trigger;
+    gpuParams.tableSize = static_cast<uint32_t>(RATIO_SIZE_HASH_TABLE_NB_SATELLITES * gpuParams.n);
+
+    for (int i = 0; i < nbStep; ++i)
     {
         cout << "Calcul with Naive Cpu" << endl;
         auto start = steady_clock::now();
-        naiveCpu(c.getSatellitesState(), stod(argv[3]), stod(argv[4]));
+        naiveCpu(c.getSatellitesState(), elapsedTime, trigger);
         auto end = steady_clock::now();
         v1 = showResult(c.getSatellitesState(), i, duration<double, std::milli>(end - start).count(), "Naive Cpu");
 
         c.resetCatalogue();
 
+        #if !defined(__CUDACC__)
         cout << "Calcul with Optimized Cpu" << endl;
         start = steady_clock::now();
-        optimizedCpu(c, stod(argv[3]), stod(argv[4]));
+        optimizedCpu(c, elapsedTime, trigger);
         end = steady_clock::now();
         v2 = showResult(c.getSatellitesState(), i, duration<double, std::milli>(end - start).count(), "Optimized Cpu");
 
-        if(!haveSameIndexs(v1,v2)){
+        if (!haveSameIndexs(v1, v2))
+        {
             cerr << "ERROR : Naive Cpu && Optimized Cpu give two differents answers !!!" << endl;
         }
+        #endif
+
+        #if defined(__CUDACC__)
+        c.resetCatalogue();
+
+        cout << "Calcul with Basic Gpu" << endl;
+        start = steady_clock::now();
+        broadphaseGlobal(c.getSatellitesState(), gpuParams, elapsedTime);
+        end = steady_clock::now();
+
+        v3 = showResult(c.getSatellitesState(), i, duration<double, std::milli>(end - start).count(), "Basic Gpu");
+
+        if (!haveSameIndexs(v1, v3))
+        {
+            cerr << "ERROR : Naive Cpu && Basic Gpu give two differents answers !!!" << endl;
+        }
+        #endif
     }
 
     return 0;

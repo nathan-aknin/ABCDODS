@@ -59,15 +59,15 @@ vector<int> &Catalogue::getVectorCellEnd()
 
 void Catalogue::initialiseHashTable()
 {
-    uint32_t lastHash = -1;
+    int32_t lastHash = -1;
     for (long unsigned int i = 0; i < satellitesState.size(); ++i)
     {
         SatelliteState s = satellitesState[i];
         if (lastHash != s.hash)
         {
-            if (lastHash != static_cast<uint32_t>(-1))
+            if (lastHash != static_cast<int32_t>(-1))
             {
-                cellEnd[lastHash] = i;
+                cellEnd[lastHash] = i;  
             }
             lastHash = s.hash;
             cellStart[lastHash] = i;

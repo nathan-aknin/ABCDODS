@@ -2,6 +2,7 @@ data/*
 benchmarks/*
 *.exe
 *.o
+*.obj
 bin/*
 lib/*
 build/*

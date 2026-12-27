@@ -1,9 +1,9 @@
-# Build standalone executables for every variant and the benchmark.
+# Build the CUDA + reference CPU executable.
 # Usage: .\build.ps1 [-Arch sm_86] [-OutDir build]
 #
-# Everything is compiled with nvcc, including conv_ref.cpp: g++ and cl.exe
-# (used by nvcc) are not ABI-compatible on Windows, so mixing them fails at link.
-# cl.exe is expected to be on PATH.
+# optimized_cpu.cpp (GCC <parallel/algorithm> + OpenMP) is built separately
+# with g++ and is intentionally NOT part of this target.
+# -x cu compiles the .cpp files as CUDA so __CUDACC__ enables the GPU path.
 
 param(
     [string]$Arch = "sm_86",
@@ -15,28 +15,18 @@ $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 $sources = @(
-    ...
+    "src/main.cpp",
+    "src/Catalogue.cpp",
+    "src/naive_cpu.cpp",
+    "src/propagate.cu",
+    "src/broadphase_global.cu"
 )
 
-# Standalone executables: each source keeps its own main.
 foreach ($src in $sources) {
     if (-not (Test-Path $src)) { throw "missing source: $src" }
-    $name = [IO.Path]::GetFileNameWithoutExtension($src)
-    nvcc "-arch=$Arch" -I include -o "$OutDir/$name.exe" $src
-    if ($LASTEXITCODE -ne 0) { throw "build failed: $src" }
 }
 
-# Benchmark: same sources without their main, linked with bench.cu.
-$objs = @()
-foreach ($src in $sources + "src/bench.cu") {
-    $name = [IO.Path]::GetFileNameWithoutExtension($src)
-    $obj = "$OutDir/$name.obj"
-    nvcc "-arch=$Arch" -DCONV_NO_MAIN -I include -c $src -o $obj
-    if ($LASTEXITCODE -ne 0) { throw "build failed: $src" }
-    $objs += $obj
-}
+nvcc "-arch=$Arch" -std=c++17 -x cu -o "$OutDir/main.exe" @sources
+if ($LASTEXITCODE -ne 0) { throw "build failed: main" }
 
-nvcc "-arch=$Arch" @objs -o "$OutDir/bench.exe"
-if ($LASTEXITCODE -ne 0) { throw "link failed: $OutDir/bench.exe" }
-
-Write-Host "done: $OutDir/bench.exe"
+Write-Host "done: $OutDir/main.exe"
