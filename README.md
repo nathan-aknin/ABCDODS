@@ -45,3 +45,27 @@ Proportions calculées depuis les CSV générés (champ `source`).
 - `B5.csv` — **45 000** objets (mix hétérogène LEO/MEO/GEO, mélangé)
   - Par `source` : `celestrak_gp` 20234 (45,0%, **réelles**), `synthetic_meo` 11250 (25,0%, **synthétiques**), `perturbed_clone_r1` 6766 (15,0%, **dérivées/clones**), `synthetic_geo` 6750 (15,0%, **synthétiques**).
   - Regroupement : **réelles 45,0%**, **synthétiques 40,0%** (`synthetic_meo` + `synthetic_geo`), **dérivées 15,0%** (`perturbed_clone_r1`).
+
+# Compilation (`Makefile`)
+
+- **Simulation CPU seule (`bin/app`)** :
+  ```bash
+  make
+  # ou
+  make all
+  ```
+- **Visualisation 3D Raylib (`bin/visual`)** :
+  Les sources de Raylib sont attendues dans `lib/raylib` (en-têtes dans `lib/raylib/include`, librairie statique dans `lib/raylib/lib/libraylib.a`).
+  ```bash
+  make visual
+  ```
+- **Nettoyage** :
+  ```bash
+  make clean
+  ```
+
+### Prérequis pour `make visual` (Linux / WSL2)
+
+- `sh setup_raylib_wsl.sh` To install the raylib librairie and all dependencies
+- Surcharge possible des chemins via `VISUAL_INCS` et `VISUAL_FLAGS` si Raylib est installé ailleurs.
+

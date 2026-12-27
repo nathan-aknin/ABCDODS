@@ -3,3 +3,5 @@ benchmarks/*
 *.exe
 *.o
 bin/*
+lib/*
+build/*

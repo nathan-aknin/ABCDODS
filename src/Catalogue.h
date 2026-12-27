@@ -40,6 +40,8 @@ public:
     int getCellEnd(uint32_t hash);
     void initialiseHashTable();
     void resetCatalogue();
+    void saveSatellites();
+    vector<SatelliteState>& getSatellitesStateBackup();
 
 //-------------------------------------------- Constructeurs - destructeur
     Catalogue (string csvFile);

@@ -80,6 +80,14 @@ void Catalogue::resetCatalogue(){
     satellitesState = satellitesStateBackup;
 }
 
+void Catalogue::saveSatellites(){
+    satellitesStateBackup = satellitesState;
+}
+
+vector<SatelliteState>& Catalogue::getSatellitesStateBackup(){
+    return satellitesStateBackup;
+}
+
 //-------------------------------------------- Constructeurs - destructeur
 Catalogue::Catalogue(string csvFile)
 {
