@@ -1,5 +1,5 @@
 # Build the CUDA + CPU reference executable.
-# Usage: .\build.ps1 [-Arch sm_86] [-OutDir build]
+# Usage: .\build.ps1 [-Arch sm_86] [-OutDir bin]
 #
 # CPU_OPT (OpenMP) is compiled in both builds; nvcc ignores #pragma omp
 # unless OpenMP is enabled on the host compiler, so it runs without it here.
@@ -7,7 +7,7 @@
 
 param(
     [string]$Arch = "sm_86",
-    [string]$OutDir = "build"
+    [string]$OutDir = "bin"
 )
 
 $ErrorActionPreference = "Stop"

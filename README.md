@@ -51,7 +51,7 @@ Proportions calculées depuis les CSV générés (champ `source`).
 ## Build CUDA (Windows, `build.ps1`)
 
 ```powershell
-.\build.ps1                       # -> build/main.exe (sm_86 par defaut)
+.\build.ps1                       # -> bin/main.exe (sm_86 par defaut)
 .\build\main.exe data\B1.csv 3 1.0 50 -v   # csv nbStep dt trigger [-v] [--csv out.md]
 ```
 
@@ -72,17 +72,22 @@ Le build g++ (Makefile ci-dessous) expose `CPU_NAIVE` et `CPU_OPT` avec la meme 
 ## Build CPU (`Makefile`, Linux/WSL)
 
 - **Simulation CPU seule (`bin/app`)** :
+
   ```bash
   make
   # ou
   make all
   ```
+
 - **Visualisation 3D Raylib (`bin/visual`)** :
   Les sources de Raylib sont attendues dans `lib/raylib` (en-têtes dans `lib/raylib/include`, librairie statique dans `lib/raylib/lib/libraylib.a`).
+
   ```bash
   make visual
   ```
+
 - **Nettoyage** :
+
   ```bash
   make clean
   ```
@@ -91,4 +96,3 @@ Le build g++ (Makefile ci-dessous) expose `CPU_NAIVE` et `CPU_OPT` avec la meme 
 
 - `sh setup_raylib_wsl.sh` To install the raylib librairie and all dependencies
 - Surcharge possible des chemins via `VISUAL_INCS` et `VISUAL_FLAGS` si Raylib est installé ailleurs.
-
