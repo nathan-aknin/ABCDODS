@@ -21,6 +21,7 @@ struct BroadPhaseParams
     int n;              // nombre d'objets
     double trigger;     // seuil de collision (km) = cote de cellule
     uint32_t tableSize; // nombre de buckets = 2 * n
+    uint32_t numBlocks;
 };
 
 struct GpuContext; // defini dans gpu_context.cuh (CUDA seulement)
@@ -32,5 +33,6 @@ __global__ void propagateStates(SatelliteState *states, int n, double elapsedTim
 
 // --- broadphase_global.cu : variante grille/hash en memoire globale ---
 double broadphaseGlobal(GpuContext &ctx, std::vector<SatelliteState> &states, BroadPhaseParams params, double elapsedTime);
+double broadphaseGlobalOpt(GpuContext &ctx, std::vector<SatelliteState> &states, BroadPhaseParams params, double elapsedTime);
 
 #endif

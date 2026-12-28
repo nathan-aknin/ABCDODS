@@ -11,8 +11,8 @@
 #ifndef BENCHMARK_H
 #define BENCHMARK_H
 
-#include <cstddef>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iomanip>
 #include <vector>
@@ -45,6 +45,24 @@ inline const char *variantName(Variant v)
     return "UNKNOWN";
 }
 
+// Convertit un nom de variante (ex: "GPU_GLOBAL") ; false si inconnu.
+inline bool parseVariant(const char *name, Variant &out)
+{
+    if (!name)
+        return false;
+    if (std::strcmp(name, "CPU_NAIVE") == 0)
+        out = Variant::CPU_NAIVE;
+    else if (std::strcmp(name, "CPU_OPT") == 0)
+        out = Variant::CPU_OPT;
+    else if (std::strcmp(name, "GPU_GLOBAL") == 0)
+        out = Variant::GPU_GLOBAL;
+    else if (std::strcmp(name, "GPU_SHARED") == 0)
+        out = Variant::GPU_SHARED;
+    else
+        return false;
+    return true;
+}
+
 // Meme ordre et meme reference (CPU_NAIVE) dans les deux builds ; GPU_SHARED
 // sera ajoute quand broadphase_shared.cu sera implemente.
 inline std::vector<Variant> availableVariants()
@@ -61,11 +79,11 @@ inline std::vector<Variant> availableVariants()
 struct BenchResult
 {
     Variant variant;
-    double timeMs;   // moyenne par pas : host CPU, ou kernel GPU (GpuTimer)
-    double wallMs;   // moyenne par pas : appel complet (GPU : H2D + memset + kernels + D2H)
-    int collisions;  // moyenne d'objets marques collided par pas
-    bool ok;         // == set de reference
-    double speedup;  // temps reference / temps variante
+    double timeMs;  // moyenne par pas : host CPU, ou kernel GPU (GpuTimer)
+    double wallMs;  // moyenne par pas : appel complet (GPU : H2D + memset + kernels + D2H)
+    int collisions; // moyenne d'objets marques collided par pas
+    bool ok;        // == set de reference
+    double speedup; // temps reference / temps variante
 };
 
 #if defined(__CUDACC__)
@@ -120,7 +138,7 @@ inline void printResults(const std::vector<BenchResult> &results)
 // verification, affichage et export Markdown optionnel). Retourne le code de
 // sortie du programme : 0 si toutes les variantes concordent, 1 sinon.
 int runBenchmark(const char *csvPath, int nbStep, double dt, double trigger,
-                 bool verbose, const char *mdOut);
+                 bool verbose, const char *mdOut, const Variant *only = nullptr);
 
 // Ecrit les resultats en tableau Markdown ; retourne false si le fichier ne
 // peut pas etre ouvert.

@@ -21,7 +21,8 @@ $sources = @(
     "src/naive_cpu.cpp",
     "src/optimized_cpu.cpp",
     "src/propagate.cu",
-    "src/broadphase_global.cu"
+    "src/broadphase_global.cu",
+    "src/broadphase_global_opt.cu"
 )
 
 foreach ($src in $sources) {

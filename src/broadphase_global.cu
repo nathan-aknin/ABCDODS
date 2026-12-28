@@ -54,24 +54,96 @@ __global__ void countBuckets(const SatelliteState *states, uint32_t *counts, Bro
   }
 }
 
-// v1 : 1 seul thread, boucle sequentielle
-// offsets[0] = 0 ; offsets[b+1] = offsets[b] + counts[b] ; cursor[b] = offsets[b]
-// Somme préfixée exclusive des compteurs : début de chaque bucket dans sorted.
-__global__ void scanBuckets(const uint32_t *counts, uint32_t *offsets, uint32_t *cursor,
-                            uint32_t tableSize)
+// scan des tranches en parallele de chaque bloc
+__global__ void scanBlocks(const uint32_t *counts, uint32_t *blockSums, BroadPhaseParams p)
 {
-  offsets[0] = 0u;
-  for (uint32_t b = 0; b < tableSize; b++)
+  __shared__ uint32_t tiles[BLOCK_SIZE];
+  int tx = threadIdx.x;
+  int start = blockDim.x * blockIdx.x;
+
+  tiles[tx] = (start + tx < p.tableSize) ? counts[start + tx] : 0;
+  __syncthreads();
+
+  for (int d = 1; d < blockDim.x; d *= 2)
   {
-    offsets[b + 1] = offsets[b] + counts[b];
-    cursor[b] = offsets[b];
+    uint32_t add = (tx >= d) ? tiles[tx - d] : 0u;
+    __syncthreads();
+    if (tx >= d)
+      tiles[tx] += add;
+    __syncthreads();
+  }
+
+  if (tx == blockDim.x - 1)
+    blockSums[blockIdx.x] = tiles[tx];
+}
+
+// scan exclusif qui donne l'offset de départ de chaque bloc
+__global__ void scanBlockSum(uint32_t *blockSums, BroadPhaseParams p)
+{
+  __shared__ uint32_t tiles[BLOCK_SIZE];
+  const int tx = threadIdx.x;
+  uint32_t carry = 0u;
+
+  for (uint32_t base = 0u; base < p.numBlocks; base += BLOCK_SIZE)
+  {
+    const uint32_t b = base + tx;
+    const uint32_t val = (b < p.numBlocks) ? blockSums[b] : 0u;
+
+    tiles[tx] = val;
+    __syncthreads();
+
+    for (int d = 1; d < blockDim.x; d *= 2)
+    {
+      uint32_t add = (tx >= d) ? tiles[tx - d] : 0u;
+      __syncthreads();
+      if (tx >= d)
+        tiles[tx] += add;
+      __syncthreads();
+    }
+
+    if (b < p.numBlocks)
+      blockSums[b] = carry + tiles[tx] - val;
+
+    carry += tiles[blockDim.x - 1];
+    __syncthreads();
+  }
+}
+
+// ajout des offsets sommés par bloc a chaque élément de ce bloc
+__global__ void addBlockPrefix(const uint32_t *counts, const uint32_t *blockSums,
+                               uint32_t *offsets, uint32_t *cursor, BroadPhaseParams p)
+{
+  __shared__ uint32_t tiles[BLOCK_SIZE];
+  int tx = threadIdx.x;
+  int idx = blockIdx.x * blockDim.x + tx;
+
+  const uint32_t val = (idx < p.tableSize) ? counts[idx] : 0u;
+  tiles[tx] = val;
+  __syncthreads();
+
+  for (int d = 1; d < blockDim.x; d *= 2)
+  {
+    uint32_t add = (tx >= d) ? tiles[tx - d] : 0u;
+    __syncthreads();
+    if (tx >= d)
+      tiles[tx] += add;
+    __syncthreads();
+  }
+
+  if (idx < p.tableSize)
+  {
+    const uint32_t prefix = blockSums[blockIdx.x] + tiles[tx] - val;
+    offsets[idx] = prefix;
+    cursor[idx] = prefix;
+    if (idx == p.tableSize - 1)
+      offsets[p.tableSize] = prefix + val;
   }
 }
 
 // 1 thread par objet : pos = atomicAdd(&cursor[states[i].hash], 1) ; sorted[pos] = i
 // Range les indices d'objets en listes contiguës par bucket dans sorted.
 __global__ void scatterIndices(const SatelliteState *states, uint32_t *cursor,
-                               uint32_t *sorted, BroadPhaseParams p)
+                                  uint32_t *sorted, BroadPhaseParams p)
 {
   int idx = threadIdx.x + blockDim.x * blockIdx.x;
   if (idx < p.n)
@@ -85,15 +157,15 @@ __global__ void scatterIndices(const SatelliteState *states, uint32_t *cursor,
 // Broad-phase : teste chaque objet contre les objets des buckets voisins et
 // marque les deux objets en collision (drapeau dans states, pas de liste).
 __global__ void findPairs(SatelliteState *states, const uint32_t *offsets,
-                          const uint32_t *sorted, BroadPhaseParams p)
+                             const uint32_t *sorted, BroadPhaseParams p)
 {
   int i = threadIdx.x + blockDim.x * blockIdx.x;
   if (i >= p.n)
     return;
-
-  const int32_t cxS1 = states[i].cx;
-  const int32_t cyS1 = states[i].cy;
-  const int32_t czS1 = states[i].cz;
+  SatelliteState s1 = states[i];
+  const int32_t cxS1 = s1.cx;
+  const int32_t cyS1 = s1.cy;
+  const int32_t czS1 = s1.cz;
 
   for (int32_t dx = -1; dx <= 1; ++dx)
   {
@@ -110,12 +182,13 @@ __global__ void findPairs(SatelliteState *states, const uint32_t *offsets,
           uint32_t j = sorted[k];
           if (j <= static_cast<uint32_t>(i))
             continue;
+          SatelliteState s2 = states[j];
 
-          if (states[i].collidesWith(states[j], p.trigger))
+          if (s1.collidesWith(s2, p.trigger))
           {
-            // Deux threads peuvent ecrire le meme objet : atomique pour eviter la course.
-            atomicExch(&states[i].collided, 1u);
-            atomicExch(&states[j].collided, 1u);
+            s1.collided = 1;
+            states[i].collided = 1;
+            states[j].collided = 1;
           }
         }
       }
@@ -136,10 +209,15 @@ double broadphaseGlobal(GpuContext &ctx, std::vector<SatelliteState> &states, Br
   timer.begin();
 
   const int grid = (params.n + BLOCK_SIZE - 1) / BLOCK_SIZE;
+  const int gridBlocks = (params.tableSize + BLOCK_SIZE - 1) / BLOCK_SIZE;
   propagateStates<<<grid, BLOCK_SIZE>>>(ctx.d_states, params.n, elapsedTime);
   computeBuckets<<<grid, BLOCK_SIZE>>>(ctx.d_states, params);
   countBuckets<<<grid, BLOCK_SIZE>>>(ctx.d_states, ctx.counts, params);
-  scanBuckets<<<1, 1>>>(ctx.counts, ctx.offsets, ctx.cursor, params.tableSize);
+
+  scanBlocks<<<gridBlocks, BLOCK_SIZE>>>(ctx.counts, ctx.blockSums, params);
+  scanBlockSum<<<1, BLOCK_SIZE>>>(ctx.blockSums, params);
+  addBlockPrefix<<<gridBlocks, BLOCK_SIZE>>>(ctx.counts, ctx.blockSums, ctx.offsets, ctx.cursor, params);
+
   scatterIndices<<<grid, BLOCK_SIZE>>>(ctx.d_states, ctx.cursor, ctx.sorted, params);
   findPairs<<<grid, BLOCK_SIZE>>>(ctx.d_states, ctx.offsets, ctx.sorted, params);
   cudaCheckErrors("kernels");

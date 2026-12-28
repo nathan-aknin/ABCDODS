@@ -9,6 +9,7 @@
  *    nbStep pas, verifie les resultats et affiche le tableau.
  ****************************************************************************************/
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -75,12 +76,23 @@ static double runVariant(Variant v, Catalogue &c, BroadPhaseParams gpuParams,
 #endif
 
 int runBenchmark(const char *csvPath, int nbStep, double dt, double trigger,
-                 bool verbose, const char *mdOut)
+                 bool verbose, const char *mdOut, const Variant *only)
 {
     if (nbStep <= 0 || trigger <= 0.0)
     {
         cerr << "nbStep and trigger must be > 0" << endl;
         return 1;
+    }
+
+    vector<Variant> variants = availableVariants();
+    if (only)
+    {
+        if (find(variants.begin(), variants.end(), *only) == variants.end())
+        {
+            cerr << "Variant " << variantName(*only) << " unavailable in this build" << endl;
+            return 1;
+        }
+        variants.assign(1, *only);
     }
 
     Catalogue c = Catalogue(csvPath);
@@ -94,13 +106,13 @@ int runBenchmark(const char *csvPath, int nbStep, double dt, double trigger,
     gpuParams.n = static_cast<int>(c.getSatellitesState().size());
     gpuParams.trigger = trigger;
     gpuParams.tableSize = static_cast<uint32_t>(RATIO_SIZE_HASH_TABLE_NB_SATELLITES * gpuParams.n);
+    gpuParams.numBlocks = (gpuParams.tableSize + BLOCK_SIZE - 1) / BLOCK_SIZE;
 
 #if defined(__CUDACC__)
     GpuContext gpuCtx{};
     gpuCtx.alloc(gpuParams);
 #endif
 
-    const vector<Variant> variants = availableVariants();
     const size_t nv = variants.size();
     vector<BenchResult> results(nv);
     for (size_t k = 0; k < nv; ++k)

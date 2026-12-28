@@ -12,6 +12,7 @@
 #define GPU_CONTEXT_CUH
 
 #include "broadphase.h"
+#include "const.h"
 
 #if defined(__CUDACC__)
 #include <cuda_runtime.h>
@@ -26,6 +27,7 @@ struct GpuContext
     uint32_t *offsets = nullptr;
     uint32_t *cursor = nullptr;
     uint32_t *sorted = nullptr;
+    uint32_t *blockSums = nullptr;
 
 #if defined(__CUDACC__)
     void alloc(BroadPhaseParams params)
@@ -35,6 +37,7 @@ struct GpuContext
         cudaMalloc(&offsets, (params.tableSize + 1) * sizeof(uint32_t));
         cudaMalloc(&cursor, params.tableSize * sizeof(uint32_t));
         cudaMalloc(&sorted, params.n * sizeof(uint32_t));
+        cudaMalloc(&blockSums, (params.tableSize + BLOCK_SIZE - 1) / BLOCK_SIZE * sizeof(uint32_t));
     }
 
     void init(std::vector<SatelliteState> &states, BroadPhaseParams params)
@@ -58,11 +61,13 @@ struct GpuContext
         cudaFree(offsets);
         cudaFree(cursor);
         cudaFree(sorted);
+        cudaFree(blockSums);
         d_states = nullptr;
         counts = nullptr;
         offsets = nullptr;
         cursor = nullptr;
         sorted = nullptr;
+        blockSums = nullptr;
     }
 
     ~GpuContext() { freeAll(); }
