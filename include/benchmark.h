@@ -72,6 +72,7 @@ inline std::vector<Variant> availableVariants()
     v.push_back(Variant::CPU_OPT);
 #if defined(__CUDACC__)
     v.push_back(Variant::GPU_GLOBAL);
+    v.push_back(Variant::GPU_SHARED);
 #endif
     return v;
 }
@@ -138,7 +139,8 @@ inline void printResults(const std::vector<BenchResult> &results)
 // verification, affichage et export Markdown optionnel). Retourne le code de
 // sortie du programme : 0 si toutes les variantes concordent, 1 sinon.
 int runBenchmark(const char *csvPath, int nbStep, double dt, double trigger,
-                 bool verbose, const char *mdOut, const Variant *only = nullptr);
+                 bool verbose, const char *mdOut, const Variant *only = nullptr,
+                 bool hashDiag = false);
 
 // Ecrit les resultats en tableau Markdown ; retourne false si le fichier ne
 // peut pas etre ouvert.

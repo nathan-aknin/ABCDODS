@@ -50,7 +50,7 @@ static double runVariant(Variant v, Catalogue &c, BroadPhaseParams gpuParams, Gp
     case Variant::GPU_GLOBAL:
         return broadphaseGlobal(ctx, c.getSatellitesState(), gpuParams, elapsedTime);
     case Variant::GPU_SHARED:
-        return -1.0; // pas encore implémenté
+        return broadphaseShared(ctx, c.getSatellitesState(), gpuParams, elapsedTime);
     }
     return -1.0;
 }
@@ -76,7 +76,7 @@ static double runVariant(Variant v, Catalogue &c, BroadPhaseParams gpuParams,
 #endif
 
 int runBenchmark(const char *csvPath, int nbStep, double dt, double trigger,
-                 bool verbose, const char *mdOut, const Variant *only)
+                 bool verbose, const char *mdOut, const Variant *only, bool hashDiag)
 {
     if (nbStep <= 0 || trigger <= 0.0)
     {
@@ -100,6 +100,17 @@ int runBenchmark(const char *csvPath, int nbStep, double dt, double trigger,
     {
         cerr << "empty catalogue: " << csvPath << endl;
         return 1;
+    }
+
+    if (hashDiag)
+    {
+#if defined(__CUDACC__)
+        diagnoseHash(c.getSatellitesState(), trigger);
+        return 0;
+#else
+        cerr << "hash diagnostic requires the CUDA build (build.ps1)" << endl;
+        return 1;
+#endif
     }
 
     BroadPhaseParams gpuParams;

@@ -20,9 +20,10 @@ $sources = @(
     "src/Catalogue.cpp",
     "src/naive_cpu.cpp",
     "src/optimized_cpu.cpp",
-    "src/propagate.cu",
+    "src/broadphase_common.cu",
     "src/broadphase_global.cu",
-    "src/broadphase_global_opt.cu"
+    "src/broadphase_shared.cu",
+    "src/hash_diag.cu"
 )
 
 foreach ($src in $sources) {

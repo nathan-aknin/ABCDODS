@@ -26,16 +26,16 @@
 
 HD inline uint32_t computeHash(uint32_t sizeHashTable, uint32_t cx, uint32_t cy, uint32_t cz)
 {
-    const uint32_t p1 = 73856093u;
-    const uint32_t p2 = 19349663u;
-    const uint32_t p3 = 83492791u;
-
-    uint32_t hash = (static_cast<uint32_t>(cx) * p1)
-            ^ (static_cast<uint32_t>(cy) * p2)
-            ^ (static_cast<uint32_t>(cz) * p3); 
-    
+    // Combinaison additive par axe + finaliseur (evite les collisions du XOR).
+    uint32_t hash = static_cast<uint32_t>(cx) * 0x9e3779b1u
+                  + static_cast<uint32_t>(cy) * 0x85ebca77u
+                  + static_cast<uint32_t>(cz) * 0xc2b2ae3du;
+    hash ^= hash >> 16;
+    hash *= 0x7feb352du;
+    hash ^= hash >> 15;
+    hash *= 0x846ca68bu;
+    hash ^= hash >> 16;
     return hash % sizeHashTable;
-
 }
 
 struct SatelliteState
