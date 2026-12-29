@@ -27,9 +27,7 @@
 HD inline uint32_t computeHash(uint32_t sizeHashTable, uint32_t cx, uint32_t cy, uint32_t cz)
 {
     // Combinaison additive par axe + finaliseur (evite les collisions du XOR).
-    uint32_t hash = static_cast<uint32_t>(cx) * 0x9e3779b1u
-                  + static_cast<uint32_t>(cy) * 0x85ebca77u
-                  + static_cast<uint32_t>(cz) * 0xc2b2ae3du;
+    uint32_t hash = static_cast<uint32_t>(cx) * 0x9e3779b1u + static_cast<uint32_t>(cy) * 0x85ebca77u + static_cast<uint32_t>(cz) * 0xc2b2ae3du;
     hash ^= hash >> 16;
     hash *= 0x7feb352du;
     hash ^= hash >> 15;
@@ -42,10 +40,10 @@ struct SatelliteState
 {
     double x, y, z;
     double vx, vy, vz;
-    int32_t cx,cy,cz;
+    int32_t cx, cy, cz;
     uint32_t collided = 0;
-    uint32_t id; //index in the vector<SatelliteState>
-    uint32_t hash; //hash of the cellule
+    uint32_t id;   // index in the vector<SatelliteState>
+    uint32_t hash; // hash of the cellule
 
     HD inline void updatePosition(double elapsedTime)
     {
@@ -56,14 +54,13 @@ struct SatelliteState
 
     HD inline void updateHash(uint32_t sizeHashTable, double trigger)
     {
-        //Calcul du hash à partir des coordonnées des cellules (cellule (0,0,0) a pour centre (0,0,0)) 
+        // Calcul du hash à partir des coordonnées des cellules (cellule (0,0,0) a pour centre (0,0,0))
         const double half = 0.5 * trigger;
         cx = static_cast<int32_t>(std::floor((x + half) / trigger));
         cy = static_cast<int32_t>(std::floor((y + half) / trigger));
         cz = static_cast<int32_t>(std::floor((z + half) / trigger));
-        
-        hash = computeHash(sizeHashTable,cx,cy,cz);
 
+        hash = computeHash(sizeHashTable, cx, cy, cz);
     }
 
     HD inline bool collidesWith(const SatelliteState &other, double trigger) const
@@ -71,6 +68,14 @@ struct SatelliteState
         double dx = x - other.x;
         double dy = y - other.y;
         double dz = z - other.z;
+        return dx * dx + dy * dy + dz * dz <= trigger * trigger;
+    }
+
+    HD inline bool collidesWith(double x, double y, double z, double trigger) const
+    {
+        double dx = this->x - x;
+        double dy = this->y - y;
+        double dz = this->z - z;
         return dx * dx + dy * dy + dz * dz <= trigger * trigger;
     }
 };

@@ -17,89 +17,6 @@
 
 // Broad-phase : teste chaque objet contre les objets des buckets voisins et
 // marque les deux objets en collision (drapeau dans states, pas de liste).
-/* __global__ void findPairsShared(SatelliteState *states, const uint32_t *offsets,
-                                const uint32_t *sorted, BroadPhaseParams p)
-{
-    __shared__ double sx[TILE], sy[TILE], sz[TILE];
-    __shared__ uint32_t sj[TILE];
-    __shared__ uint32_t neigh[27];
-    __shared__ int nNeigh;
-
-    const int bucket = blockIdx.x;
-    const int tx = threadIdx.x;
-    const uint32_t iStart = offsets[bucket];
-    const uint32_t iEnd = offsets[bucket + 1];
-    if (iStart == iEnd)
-        return;
-
-    // thread 0 calcule ses 27 hashes voisins
-    if (tx == 0)
-    {
-        const SatelliteState &first = states[sorted[iStart]];
-        int count = 0;
-        for (int32_t dx = -1; dx <= 1; ++dx)
-        {
-            for (int32_t dy = -1; dy <= 1; ++dy)
-            {
-                for (int32_t dz = -1; dz <= 1; ++dz)
-                {
-                    const uint32_t h = computeHash(p.tableSize, first.cx + dx, first.cy + dy, first.cz + dz);
-                    bool dup = false;
-                    for (int n = 0; n < count; n++)
-                        if (neigh[n] == h) { dup = true; break; }
-                    if (!dup)
-                        neigh[count++] = h;
-                }
-            }
-        }
-        nNeigh = count;
-    }
-    __syncthreads();
-
-    for (uint32_t base = offsets[neigh[p.n]]; base < offsets[neigh[p.n] + 1]; base += TILE)
-    {
-        int k = tx;
-        if ((base + k) < p.tableSize)
-        {
-            uint32_t j = sorted[base + k];
-            sj[k] = j;
-            sx[k] = states[j].x;
-            sy[k] = states[j].y;
-            sz[k] = states[j].z;
-        }
-        else
-            sj[k] = UINT32_MAX;
-
-        __syncthreads();
-
-        for (uint32_t idx = iStart + tx; idx < iEnd; idx += BLOCK_SIZE)
-        {
-            uint32_t i = sorted[idx];
-            const uint32_t xi = states[i].x;
-            const uint32_t yi = states[i].y;
-            const uint32_t zi = states[i].z;
-            bool hit = false;
-
-            for (uint32_t k = iStart; k < iEnd; ++k)
-            {
-                uint32_t j = sj[k];
-                if (j <= i)
-                    continue;
-
-                if (states[i].collidesWith(states[j], p.trigger))
-                {
-                    states[j].collided = 1;
-                    hit = true;
-                }
-                if (hit)
-                    states[i].collided = 1;
-            }
-            __syncthreads();
-        }
-    }
-}
- */
-
 __global__ void findPairsShared(SatelliteState *states, const uint32_t *offsets,
                                 const uint32_t *sorted, BroadPhaseParams p)
 {
@@ -108,13 +25,16 @@ __global__ void findPairsShared(SatelliteState *states, const uint32_t *offsets,
     __shared__ uint32_t neigh[27];
     __shared__ int nNeigh;
 
+    // Etape 0 : un bloc par bucket ; bornes du bucket courant dans sorted.
     const int tx = threadIdx.x;
     const int bucket = blockIdx.x;
     const uint32_t iStart = offsets[bucket];
     const uint32_t iEnd = offsets[bucket + 1];
     if (iStart == iEnd)
-        return; // condition uniforme dans le bloc
+        return; // condition uniforme dans le bloc (bucket vide)
 
+    // Etape 1 : thread 0 calcule les hashes uniques des 27 cellules voisines
+    // (rayon 1 autour de la premiere cellule du bucket, cellule courante incluse).
     // shortcut: suppose qu'un bucket contient une seule cellule (collisions de hash rares).
     // Si faux negatifs, passer a l'union des voisinages ou trier par cellule.
     if (tx == 0)
@@ -143,21 +63,22 @@ __global__ void findPairsShared(SatelliteState *states, const uint32_t *offsets,
         }
         nNeigh = count;
     }
-    __syncthreads();
+    __syncthreads(); // neigh[] et nNeigh visibles par tout le bloc
 
-    const double triggerSq = p.trigger * p.trigger;
-
+    // Etape 2 : parcourt chaque bucket voisin (y compris le bucket courant).
     for (int n = 0; n < nNeigh; ++n)
     {
         const uint32_t h = neigh[n];
         const uint32_t start = offsets[h];
         const uint32_t end = offsets[h + 1];
 
+        // Etape 2a : decoupe le bucket voisin en tuiles de TILE objets.
         for (uint32_t base = start; base < end; base += TILE)
         {
             const uint32_t tileCount =
                 (end - base < static_cast<uint32_t>(TILE)) ? (end - base) : static_cast<uint32_t>(TILE);
 
+            // Etape 2b : charge la tuile (indices et positions) en memoire partagee.
             for (uint32_t k = tx; k < tileCount; k += BLOCK_SIZE)
             {
                 const uint32_t j = sorted[base + k];
@@ -166,26 +87,23 @@ __global__ void findPairsShared(SatelliteState *states, const uint32_t *offsets,
                 sy[k] = states[j].y;
                 sz[k] = states[j].z;
             }
-            __syncthreads();
+            __syncthreads(); // tuile prete pour tous les threads
 
+            // Etape 3 : chaque thread traite les objets i du bucket courant
+            // (un objet par tour, pas de BLOCK_SIZE) et les compare a la tuile.
             for (uint32_t idx = iStart + tx; idx < iEnd; idx += BLOCK_SIZE)
             {
                 const uint32_t i = sorted[idx];
-                const double xi = states[i].x;
-                const double yi = states[i].y;
-                const double zi = states[i].z;
                 bool hit = false;
 
                 for (uint32_t k = 0; k < tileCount; ++k)
                 {
                     const uint32_t j = sj[k];
                     if (j <= i)
-                        continue;
+                        continue; // evite l'auto-collision et les paires deja testees
 
-                    const double dx = xi - sx[k];
-                    const double dy = yi - sy[k];
-                    const double dz = zi - sz[k];
-                    if (dx * dx + dy * dy + dz * dz <= triggerSq)
+                    // Marque les deux objets des qu'une paire collide.
+                    if (states[i].collidesWith(sx[k], sy[k], sz[k], p.trigger))
                     {
                         states[j].collided = 1;
                         hit = true;
@@ -194,7 +112,7 @@ __global__ void findPairsShared(SatelliteState *states, const uint32_t *offsets,
                 if (hit)
                     states[i].collided = 1;
             }
-            __syncthreads();
+            __syncthreads(); // avant de reutiliser sj/sx/sy/sz pour la tuile suivante
         }
     }
 }
