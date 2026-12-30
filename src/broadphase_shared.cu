@@ -33,87 +33,110 @@ __global__ void findPairsShared(SatelliteState *states, const uint32_t *offsets,
     if (iStart == iEnd)
         return; // condition uniforme dans le bloc (bucket vide)
 
-    // Etape 1 : thread 0 calcule les hashes uniques des 27 cellules voisines
-    // (rayon 1 autour de la premiere cellule du bucket, cellule courante incluse).
-    // shortcut: suppose qu'un bucket contient une seule cellule (collisions de hash rares).
-    // Si faux negatifs, passer a l'union des voisinages ou trier par cellule.
-    if (tx == 0)
+    // Etape 1 : une passe par cellule distincte du bucket.
+    // Un bucket peut contenir plusieurs cellules a cause des collisions de hash.
+    for (uint32_t ci = iStart; ci < iEnd; ++ci)
     {
-        const SatelliteState &first = states[sorted[iStart]];
-        int count = 0;
-        for (int32_t dx = -1; dx <= 1; ++dx)
+        const SatelliteState ref = states[sorted[ci]];
+
+        // Cellule deja traitee si un objet precedent du bucket a les memes coords.
+        bool seen = false;
+        for (uint32_t ck = iStart; ck < ci; ++ck)
         {
-            for (int32_t dy = -1; dy <= 1; ++dy)
+            const SatelliteState &prev = states[sorted[ck]];
+            if (prev.cx == ref.cx && prev.cy == ref.cy && prev.cz == ref.cz)
             {
-                for (int32_t dz = -1; dz <= 1; ++dz)
-                {
-                    const uint32_t h = computeHash(p.tableSize, first.cx + dx,
-                                                   first.cy + dy, first.cz + dz);
-                    bool dup = false;
-                    for (int n = 0; n < count; ++n)
-                        if (neigh[n] == h)
-                        {
-                            dup = true;
-                            break;
-                        }
-                    if (!dup)
-                        neigh[count++] = h;
-                }
+                seen = true;
+                break;
             }
         }
-        nNeigh = count;
-    }
-    __syncthreads(); // neigh[] et nNeigh visibles par tout le bloc
+        if (seen)
+            continue; // condition uniforme dans le bloc
 
-    // Etape 2 : parcourt chaque bucket voisin (y compris le bucket courant).
-    for (int n = 0; n < nNeigh; ++n)
-    {
-        const uint32_t h = neigh[n];
-        const uint32_t start = offsets[h];
-        const uint32_t end = offsets[h + 1];
-
-        // Etape 2a : decoupe le bucket voisin en tuiles de TILE objets.
-        for (uint32_t base = start; base < end; base += TILE)
+        // Etape 2 : thread 0 calcule les hashes uniques des 27 cellules
+        // voisines de la cellule de ref.
+        if (tx == 0)
         {
-            const uint32_t tileCount =
-                (end - base < static_cast<uint32_t>(TILE)) ? (end - base) : static_cast<uint32_t>(TILE);
-
-            // Etape 2b : charge la tuile (indices et positions) en memoire partagee.
-            for (uint32_t k = tx; k < tileCount; k += BLOCK_SIZE)
+            int count = 0;
+            for (int32_t dx = -1; dx <= 1; ++dx)
             {
-                const uint32_t j = sorted[base + k];
-                sj[k] = j;
-                sx[k] = states[j].x;
-                sy[k] = states[j].y;
-                sz[k] = states[j].z;
-            }
-            __syncthreads(); // tuile prete pour tous les threads
-
-            // Etape 3 : chaque thread traite les objets i du bucket courant
-            // (un objet par tour, pas de BLOCK_SIZE) et les compare a la tuile.
-            for (uint32_t idx = iStart + tx; idx < iEnd; idx += BLOCK_SIZE)
-            {
-                const uint32_t i = sorted[idx];
-                bool hit = false;
-
-                for (uint32_t k = 0; k < tileCount; ++k)
+                for (int32_t dy = -1; dy <= 1; ++dy)
                 {
-                    const uint32_t j = sj[k];
-                    if (j <= i)
-                        continue; // evite l'auto-collision et les paires deja testees
-
-                    // Marque les deux objets des qu'une paire collide.
-                    if (states[i].collidesWith(sx[k], sy[k], sz[k], p.trigger))
+                    for (int32_t dz = -1; dz <= 1; ++dz)
                     {
-                        states[j].collided = 1;
-                        hit = true;
+                        const uint32_t h = computeHash(p.tableSize, ref.cx + dx,
+                                                       ref.cy + dy, ref.cz + dz);
+                        bool dup = false;
+                        for (int n = 0; n < count; ++n)
+                            if (neigh[n] == h)
+                            {
+                                dup = true;
+                                break;
+                            }
+                        if (!dup)
+                            neigh[count++] = h;
                     }
                 }
-                if (hit)
-                    states[i].collided = 1;
             }
-            __syncthreads(); // avant de reutiliser sj/sx/sy/sz pour la tuile suivante
+            nNeigh = count;
         }
+        __syncthreads();
+
+        // Etape 3 : parcourt chaque bucket voisin (y compris le bucket courant).
+        for (int n = 0; n < nNeigh; ++n)
+        {
+            const uint32_t h = neigh[n];
+            const uint32_t start = offsets[h];
+            const uint32_t end = offsets[h + 1];
+
+            // Etape 3a : decoupe le bucket voisin en tuiles de TILE objets.
+            for (uint32_t base = start; base < end; base += TILE)
+            {
+                const uint32_t tileCount =
+                    (end - base < static_cast<uint32_t>(TILE)) ? (end - base) : static_cast<uint32_t>(TILE);
+
+                // Etape 3b : charge la tuile (indices et positions) en memoire partagee.
+                for (uint32_t k = tx; k < tileCount; k += BLOCK_SIZE)
+                {
+                    const uint32_t j = sorted[base + k];
+                    sj[k] = j;
+                    sx[k] = states[j].x;
+                    sy[k] = states[j].y;
+                    sz[k] = states[j].z;
+                }
+                __syncthreads(); // tuile prete pour tous les threads
+
+                // Etape 4 : chaque thread traite les objets i du bucket courant
+                // (un objet par tour, pas de BLOCK_SIZE) et les compare a la tuile.
+                // Seuls les objets i de la cellule de ref sont compares a la tuile.
+                for (uint32_t idx = iStart + tx; idx < iEnd; idx += BLOCK_SIZE)
+                {
+                    const uint32_t i = sorted[idx];
+                    const SatelliteState si = states[i];
+                    // garantit que chaque objet i parcourt bien les 27 buckets voisins de sa propre cellule
+                    if (si.cx != ref.cx || si.cy != ref.cy || si.cz != ref.cz)
+                        continue;
+
+                    bool hit = false;
+                    for (uint32_t k = 0; k < tileCount; ++k)
+                    {
+                        const uint32_t j = sj[k];
+                        if (j <= i)
+                            continue; // auto-collision et paires deja testees
+
+                        if (si.collidesWith(sx[k], sy[k], sz[k], p.trigger))
+                        {
+                            states[j].collided = 1;
+                            hit = true;
+                        }
+                    }
+                    if (hit)
+                        states[i].collided = 1;
+                }
+                __syncthreads(); // avant de reutiliser sj/sx/sy/sz pour la tuile suivante
+            }
+        }
+        __syncthreads(); // protege neigh/nNeigh avant la cellule suivante
     }
 }
 // Host : H2D states, cudaMemsetAsync(counts, 0, tableSize*4),

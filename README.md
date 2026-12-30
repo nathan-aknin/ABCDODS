@@ -51,23 +51,49 @@ Proportions calculées depuis les CSV générés (champ `source`).
 ## Build CUDA (Windows, `build.ps1`)
 
 ```powershell
-.\build.ps1                       # -> bin/main.exe (sm_86 par defaut)
-.\build\main.exe data\B1.csv 3 1.0 50 -v   # csv nbStep dt trigger [-v] [--csv out.md]
+.\build.ps1                                    # -> bin/main.exe (sm_86 par defaut)
+.\bin\main.exe data\B1.csv 3 1.0 50 -v         # csv nbStep dt trigger [-v] [--csv out.md]
 ```
 
-Variantes : `CPU_NAIVE` (reference), `CPU_OPT` (OpenMP desactive sous nvcc), `GPU_GLOBAL`.
-`GPU_SHARED` n'est pas encore exposee (fichier `src/broadphase_shared.cu` vide).
-Le build g++ (Makefile ci-dessous) expose `CPU_NAIVE` et `CPU_OPT` avec la meme reference.
+Options disponibles après les 4 arguments positionnels :
+
+- `-v`, `--verbose` : détail par pas (`step=… variant=… time_ms=… coll=… ok=…`) ;
+- `--csv out.md` : exporte le tableau de résultats au format Markdown ;
+- `--only VARIANT` : n'exécute qu'une variante (`CPU_NAIVE`, `CPU_OPT`, `GPU_GLOBAL`, `GPU_SHARED`) ;
+- `--hash-diag` : lance le diagnostic de hachage hors benchmark (voir ci-dessous, build CUDA uniquement).
+
+Variantes exposées par le build CUDA : `CPU_NAIVE` (référence), `CPU_OPT`
+(OpenMP activé côté hôte via `-Xcompiler=/openmp:llvm`), `GPU_GLOBAL` et `GPU_SHARED`.
+Le build g++ (Makefile ci-dessous) expose `CPU_NAIVE` et `CPU_OPT` (OpenMP via `-fopenmp`),
+avec la même référence.
+
+## Diagnostic du hachage
+
+```powershell
+.\bin\main.exe data\B2.csv 1 1 100 --hash-diag
+```
+
+Instrumentation hors benchmark : lance `diagComputeBuckets` + `countBuckets` sur GPU,
+rapatrie `counts` (D2H), puis compare `tableSize = 2n / 4n / 8n` et trois fonctions de
+hachage (`old-xor`, `xor+mix`, `current`). Pour chaque combinaison, affiche `max`, `mean`,
+`empty`, `hashCollBuckets`, `maxCells/bucket`, `maxObjects/cell`, le top 10 des buckets
+et une cause (`hash-collisions` ou `dense-cells`) permettant de distinguer collisions de
+hash et cellules réellement denses.
 
 ## Mesure des temps
 
-- `time_ms` : CPU = duree de l'appel complet ; GPU = noyaux seuls (`GpuTimer`, hors
+- Warm-up : un appel non chronométré est effectué pour chaque variante GPU avant la boucle
+  de mesure (chargement des kernels et du contexte CUDA).
+- `time_ms` : CPU = durée de l'appel complet ; GPU = noyaux seuls (`GpuTimer`, hors
   H2D/D2H et hors `cudaMemset`).
-- `wall_ms` : duree totale de l'appel, copies GPU comprises (H2D + memset + noyaux + D2H).
-- `speedup` : `time_ms(CPU_NAIVE) / time_ms(variante)`.
-- `collisions` : moyenne par pas du nombre d'objets marques `collided`.
-- Chaque pas propage les positions depuis le pas precedent ; la reference de chaque pas
-  repart de l'etat sauvegarde avant le pas.
+- `wall_ms` : durée totale de l'appel, copies GPU comprises (H2D + memset + noyaux + D2H).
+- `speedup` : `time_ms(référence) / time_ms(variante)` ; la référence est la première
+  variante exécutée (`CPU_NAIVE` par défaut, ou la variante passée à `--only`).
+- `collisions` : moyenne par pas du nombre d'objets marqués `collided`.
+- `ok` : `ref` pour la référence, `yes`/`NO` selon que l'ensemble des objets en collision
+  est identique à celui de la référence au pas courant.
+- Chaque pas propage les positions depuis le pas précédent ; la référence de chaque pas
+  repart de l'état sauvegardé avant le pas.
 
 ## Build CPU (`Makefile`, Linux/WSL)
 

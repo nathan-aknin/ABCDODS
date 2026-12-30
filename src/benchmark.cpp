@@ -124,6 +124,17 @@ int runBenchmark(const char *csvPath, int nbStep, double dt, double trigger,
     gpuCtx.alloc(gpuParams);
 #endif
 
+#if defined(__CUDACC__)
+    // Warm-up non chronometre : charge les kernels et le contexte CUDA.
+    for (Variant v : variants)
+        if (v == Variant::GPU_GLOBAL || v == Variant::GPU_SHARED)
+        {
+            c.resetCatalogue();
+            runVariant(v, c, gpuParams, gpuCtx, dt, trigger);
+        }
+    c.resetCatalogue();
+#endif
+
     const size_t nv = variants.size();
     vector<BenchResult> results(nv);
     for (size_t k = 0; k < nv; ++k)

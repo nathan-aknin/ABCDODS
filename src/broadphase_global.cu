@@ -18,7 +18,7 @@
 // Broad-phase : teste chaque objet contre les objets des buckets voisins et
 // marque les deux objets en collision (drapeau dans states, pas de liste).
 __global__ void findPairsGlobal(SatelliteState *states, const uint32_t *offsets,
-                             const uint32_t *sorted, BroadPhaseParams p)
+                                const uint32_t *sorted, BroadPhaseParams p)
 {
   int i = threadIdx.x + blockDim.x * blockIdx.x;
   if (i >= p.n)
@@ -34,22 +34,30 @@ __global__ void findPairsGlobal(SatelliteState *states, const uint32_t *offsets,
     {
       for (int32_t dz = -1; dz <= 1; ++dz)
       {
-        uint32_t s2Hash = computeHash(p.tableSize, cxS1 + dx, cyS1 + dy, czS1 + dz);
-        uint32_t start = offsets[s2Hash];
-        uint32_t end = offsets[s2Hash + 1];
-
-        for (uint32_t k = start; k < end; ++k)
+        // demi-espace lexicographique pour reduire le nombre de voisins de 26 à 13 + cellule courante
+        const bool self = (dx == 0 && dy == 0 && dz == 0);
+        if (self || dx > 0 || (dx == 0 && dy > 0) || (dx == 0 && dy == 0 && dz > 0))
         {
-          uint32_t j = sorted[k];
-          if (j <= static_cast<uint32_t>(i))
-            continue;
-          SatelliteState s2 = states[j];
+          uint32_t s2Hash = computeHash(p.tableSize, cxS1 + dx, cyS1 + dy, czS1 + dz);
+          uint32_t start = offsets[s2Hash];
+          uint32_t end = offsets[s2Hash + 1];
+          const uint32_t ui = static_cast<uint32_t>(i);
 
-          if (s1.collidesWith(s2, p.trigger))
+          for (uint32_t k = start; k < end; ++k)
           {
-            s1.collided = 1;
-            states[i].collided = 1;
-            states[j].collided = 1;
+            uint32_t j = sorted[k];
+            // Cellule courante : j > i (pas d'auto-collision ni de doublon).
+            // Voisin du demi-espace : pas de filtre j > i, seulement j != i.
+            if (self ? (j <= ui) : (j == ui))
+              continue;
+            SatelliteState s2 = states[j];
+
+            if (s1.collidesWith(s2, p.trigger))
+            {
+              s1.collided = 1;
+              states[i].collided = 1;
+              states[j].collided = 1;
+            }
           }
         }
       }

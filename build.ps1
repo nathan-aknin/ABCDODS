@@ -1,8 +1,9 @@
 # Build the CUDA + CPU reference executable.
 # Usage: .\build.ps1 [-Arch sm_86] [-OutDir bin]
 #
-# CPU_OPT (OpenMP) is compiled in both builds; nvcc ignores #pragma omp
-# unless OpenMP is enabled on the host compiler, so it runs without it here.
+# CPU_OPT (OpenMP) is compiled in both builds; OpenMP is enabled on the MSVC
+# host via -Xcompiler=/openmp:llvm (needed for atomic write) so nvcc honors
+# the #pragma omp directives.
 # -x cu compiles the .cpp files as CUDA so __CUDACC__ enables the GPU path.
 
 param(
@@ -30,7 +31,7 @@ foreach ($src in $sources) {
     if (-not (Test-Path $src)) { throw "missing source: $src" }
 }
 
-nvcc "-arch=$Arch" -std=c++17 -x cu -I include -o "$OutDir/main.exe" @sources
+nvcc "-arch=$Arch" -std=c++17 "-Xcompiler=/openmp:llvm" -x cu -I include -o "$OutDir/main.exe" @sources
 if ($LASTEXITCODE -ne 0) { throw "build failed: main" }
 
 Write-Host "done: $OutDir/main.exe"
